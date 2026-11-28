@@ -76,6 +76,7 @@ class NativeAlarmChannel {
     required String projectId,
     required String uid,
     required String phone,
+    String name = '',
     String idToken = '',
   }) async {
     try {
@@ -83,6 +84,7 @@ class NativeAlarmChannel {
         'projectId': projectId,
         'uid': uid,
         'phone': phone,
+        'name': name,
         'idToken': idToken,
       });
     } catch (_) {}

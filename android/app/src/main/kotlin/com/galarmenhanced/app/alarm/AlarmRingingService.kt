@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -30,6 +32,71 @@ class AlarmRingingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var volumeStep = 0.1f
     private var currentPayloadRaw: String? = null
+    private var ringingStartedAtMs: Long = 0L
+    private var hardwareSilenceRegistered = false
+
+    private val hardwareSilenceReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val act = intent?.action ?: return
+            // Ignore spurious broadcasts in the first 1.5s while the alarm is waking the screen
+            if (System.currentTimeMillis() - ringingStartedAtMs < 1500L) return
+
+            if (act == Intent.ACTION_SCREEN_OFF) {
+                // Power button pressed to turn off screen -> silence alarm
+                silenceFromHardwareKey()
+            } else if (act == "android.media.VOLUME_CHANGED_ACTION") {
+                val prev = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1)
+                val curr = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
+                if (prev >= 0 && curr >= 0 && curr < prev) {
+                    // Volume Down pressed -> silence alarm
+                    silenceFromHardwareKey()
+                }
+            }
+        }
+    }
+
+    private fun silenceFromHardwareKey() {
+        val raw = currentPayloadRaw
+        if (raw != null) {
+            try {
+                val p = JSONObject(raw)
+                AlarmRepeatHelper.recordHistoryEvent(this, p, "done", System.currentTimeMillis())
+                AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, p)
+                SharedAlarmSyncReceiver.publishStatusToFirestore(
+                    this,
+                    p.optString("alarmId", ""),
+                    p.optString("title", "Alarm"),
+                    "done"
+                )
+            } catch (_: Throwable) {}
+        }
+        sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
+        stopSelf()
+    }
+
+    private fun registerHardwareSilenceReceiver() {
+        if (hardwareSilenceRegistered) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction("android.media.VOLUME_CHANGED_ACTION")
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(hardwareSilenceReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(hardwareSilenceReceiver, filter)
+            }
+            hardwareSilenceRegistered = true
+        } catch (_: Throwable) {}
+    }
+
+    private fun unregisterHardwareSilenceReceiver() {
+        if (!hardwareSilenceRegistered) return
+        try {
+            unregisterReceiver(hardwareSilenceReceiver)
+        } catch (_: Throwable) {}
+        hardwareSilenceRegistered = false
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
@@ -45,6 +112,12 @@ class AlarmRingingService : Service() {
                         System.currentTimeMillis()
                     )
                     AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, p)
+                    SharedAlarmSyncReceiver.publishStatusToFirestore(
+                        this,
+                        p.optString("alarmId", ""),
+                        p.optString("title", "Alarm"),
+                        "done"
+                    )
                 } catch (_: Exception) {}
             }
             sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
@@ -61,6 +134,12 @@ class AlarmRingingService : Service() {
                     if (nextSnoozeCount > maxSnoozeCount) {
                         AlarmRepeatHelper.recordHistoryEvent(this, p, "missed", null)
                         AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, p)
+                        SharedAlarmSyncReceiver.publishStatusToFirestore(
+                            this,
+                            p.optString("alarmId", ""),
+                            p.optString("title", "Alarm"),
+                            "missed"
+                        )
                     } else {
                         val snoozeMin = p.optInt("snoozeDurationMinutes", 5)
                         val nextTrigger = System.currentTimeMillis() + (snoozeMin * 60_000L)
@@ -74,6 +153,12 @@ class AlarmRingingService : Service() {
                                 .apply()
                         }
                         MainActivity.scheduleWithAlarmManager(this, p)
+                        SharedAlarmSyncReceiver.publishStatusToFirestore(
+                            this,
+                            alarmId,
+                            p.optString("title", "Alarm"),
+                            "snoozed"
+                        )
                     }
                 } catch (_: Exception) {}
             }
@@ -87,6 +172,8 @@ class AlarmRingingService : Service() {
             return START_NOT_STICKY
         }
         currentPayloadRaw = payloadRaw
+        ringingStartedAtMs = System.currentTimeMillis()
+        registerHardwareSilenceReceiver()
         val payload = JSONObject(payloadRaw)
         val title = payload.optString("title", "Alarm").ifBlank { "Alarm" }
         val notes = payload.optString("notes", "")
@@ -366,6 +453,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterHardwareSilenceReceiver()
         handler.removeCallbacksAndMessages(null)
         mediaPlayer?.stop()
         mediaPlayer?.release()

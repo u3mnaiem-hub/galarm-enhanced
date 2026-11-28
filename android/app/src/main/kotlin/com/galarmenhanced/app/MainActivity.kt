@@ -251,12 +251,14 @@ class MainActivity : FlutterActivity() {
                         val projectId = call.argument<String>("projectId") ?: ""
                         val uid = call.argument<String>("uid") ?: ""
                         val phone = call.argument<String>("phone") ?: ""
+                        val name = call.argument<String>("name") ?: ""
                         val idToken = call.argument<String>("idToken") ?: ""
                         getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
                             .edit()
                             .putString("sync_project_id", projectId)
                             .putString("sync_uid", uid)
                             .putString("sync_phone", phone)
+                            .putString("sync_name", name)
                             .putString("sync_id_token", idToken)
                             .apply()
                         SharedAlarmSyncReceiver.startPolling(this)

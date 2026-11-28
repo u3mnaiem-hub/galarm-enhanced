@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -22,10 +23,45 @@ import java.util.Date
 import java.util.Locale
 
 class AlarmActivity : Activity() {
+    private var currentPayloadRaw: String = "{}"
+
     private val closeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             finish()
         }
+    }
+
+    private fun silenceAlarmNow() {
+        try {
+            val doneIntent = Intent(this, AlarmRingingService::class.java).apply {
+                action = AlarmRingingService.ACTION_DONE
+                putExtra("payload", currentPayloadRaw)
+            }
+            startService(doneIntent)
+        } catch (_: Throwable) {}
+        finish()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                event.keyCode == KeyEvent.KEYCODE_POWER
+            ) {
+                silenceAlarmNow()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_POWER
+        ) {
+            silenceAlarmNow()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +110,7 @@ class AlarmActivity : Activity() {
 
     private fun renderAlarmUi(currentIntent: Intent) {
         val payloadRaw = currentIntent.getStringExtra("payload") ?: "{}"
+        currentPayloadRaw = payloadRaw
         val payload = JSONObject(payloadRaw)
         val title = payload.optString("title", "Alarm").ifBlank { "Alarm" }
         val notes = payload.optString("notes", "")

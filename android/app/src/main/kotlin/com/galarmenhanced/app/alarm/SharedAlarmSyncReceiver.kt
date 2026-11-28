@@ -252,6 +252,83 @@ class SharedAlarmSyncReceiver : BroadcastReceiver() {
         private const val POLL_INTERVAL_MS = 15_000L
         private val executor = Executors.newSingleThreadExecutor()
 
+        /**
+         * Publishes a buddy/group alarm reaction (done / snoozed / missed) directly to Firestore
+         * via REST API from native Android so the alarm creator receives the notification
+         * immediately even if the buddy never opens the Flutter UI.
+         */
+        fun publishStatusToFirestore(
+            context: Context,
+            alarmId: String,
+            alarmTitle: String,
+            status: String
+        ) {
+            if (alarmId.isBlank()) return
+            val appCtx = context.applicationContext
+            executor.execute {
+                try {
+                    val prefs = appCtx.getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
+                    val projectId = prefs.getString("sync_project_id", "") ?: ""
+                    val uid = prefs.getString("sync_uid", "") ?: ""
+                    val name = (prefs.getString("sync_name", "") ?: "").ifBlank { "صديق" }
+                    val idToken = prefs.getString("sync_id_token", "") ?: ""
+                    if (projectId.isBlank() || uid.isBlank() || uid == "local_user") return@execute
+
+                    val nowMs = System.currentTimeMillis()
+                    val eventId = "status_${alarmId}_${uid}_${status}_$nowMs"
+                    val url = URL(
+                        "https://firestore.googleapis.com/v1/projects/$projectId/databases/(default)/documents/alarms/$alarmId?updateMask.fieldPaths=lastStatusEvent"
+                    )
+                    val body = JSONObject().apply {
+                        put("fields", JSONObject().apply {
+                            put("lastStatusEvent", JSONObject().apply {
+                                put("mapValue", JSONObject().apply {
+                                    put("fields", JSONObject().apply {
+                                        put("id", JSONObject().put("stringValue", eventId))
+                                        put("alarmId", JSONObject().put("stringValue", alarmId))
+                                        put("alarmTitle", JSONObject().put("stringValue", alarmTitle))
+                                        put("actorUid", JSONObject().put("stringValue", uid))
+                                        put("actorName", JSONObject().put("stringValue", name))
+                                        put("status", JSONObject().put("stringValue", status))
+                                        put("atMillis", JSONObject().put("integerValue", nowMs.toString()))
+                                    })
+                                })
+                            })
+                        })
+                    }
+
+                    val sent = patchJson(url, body.toString(), idToken)
+                    if (!sent && idToken.isNotBlank()) {
+                        patchJson(url, body.toString(), "")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        private fun patchJson(url: URL, payload: String, bearerToken: String): Boolean {
+            var conn: HttpURLConnection? = null
+            return try {
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("X-HTTP-Method-Override", "PATCH")
+                    connectTimeout = 6_000
+                    readTimeout = 6_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    if (bearerToken.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $bearerToken")
+                    }
+                }
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload) }
+                conn.responseCode in 200..299
+            } catch (_: Throwable) {
+                false
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
         fun startPolling(context: Context) {
             val prefs = context.getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
             val projectId = prefs.getString("sync_project_id", "") ?: ""

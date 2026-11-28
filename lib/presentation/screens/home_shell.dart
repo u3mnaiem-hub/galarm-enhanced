@@ -31,6 +31,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   StreamSubscription<List<Alarm>>? _sharedByUidSub;
   StreamSubscription<List<Alarm>>? _sharedByPhoneSub;
   StreamSubscription<List<Map<String, dynamic>>>? _statusEventsSub;
+  StreamSubscription<List<Map<String, dynamic>>>? _ownedStatusEventsSub;
 
   // Red mic button 10-second blinking animation on app start
   late final AnimationController _micBlinkCtrl;
@@ -63,6 +64,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     _sharedByUidSub?.cancel();
     _sharedByPhoneSub?.cancel();
     _statusEventsSub?.cancel();
+    _ownedStatusEventsSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -102,46 +104,61 @@ class _HomeShellState extends ConsumerState<HomeShell>
       );
     }
 
-    // Listen for buddy/group status updates (Done / Missed) to show in Notifications tab
+    Future<void> handleStatusEvents(List<Map<String, dynamic>> events) async {
+      for (final ev in events) {
+        final id = (ev['id'] as String?) ?? '';
+        final actorUid = (ev['actorUid'] as String?) ?? '';
+        if (id.isEmpty || actorUid == uid) continue;
+
+        final actorName = (ev['actorName'] as String?) ?? 'صديق';
+        final alarmTitle = (ev['alarmTitle'] as String?) ?? 'منبّه مشترك';
+        final alarmId = (ev['alarmId'] as String?) ?? '';
+        final status = (ev['status'] as String?) ?? 'done';
+        final atMillis = (ev['atMillis'] as num?)?.toInt() ??
+            DateTime.now().toUtc().millisecondsSinceEpoch;
+
+        final String title;
+        final String body;
+        final String kind;
+        if (status == 'snoozed') {
+          title = 'أجّل $actorName المنبّه (غفوة) • $alarmTitle';
+          body = 'ضغط $actorName على غفوة (Snooze) للمنبّه';
+          kind = 'buddy_sent';
+        } else if (status == 'missed') {
+          title = 'فات $actorName المنبّه • $alarmTitle';
+          body = 'لم يرد $actorName على المنبّه في موعده';
+          kind = 'buddy_missed';
+        } else {
+          title = 'أنهى $actorName المنبّه ✓ • $alarmTitle';
+          body = 'تم إيقاف/إنهاء المنبّه بنجاح على هاتف $actorName';
+          kind = 'buddy_done';
+        }
+
+        await db.upsertNotification(
+          NotificationsTableCompanion(
+            id: Value(id),
+            title: Value(title),
+            body: Value(body),
+            kind: Value(kind),
+            alarmId: Value(alarmId),
+            createdAtUtc: Value(
+              DateTime.fromMillisecondsSinceEpoch(atMillis, isUtc: true),
+            ),
+            isRead: const Value(false),
+          ),
+        );
+      }
+    }
+
+    // Listen for buddy/group status updates (Done / Snoozed / Missed) to show in Notifications tab
     _statusEventsSub?.cancel();
     _statusEventsSub = fs.watchSharedAlarmStatusEvents(uid).listen(
-      (events) async {
-        for (final ev in events) {
-          final id = (ev['id'] as String?) ?? '';
-          final actorUid = (ev['actorUid'] as String?) ?? '';
-          if (id.isEmpty || actorUid == uid) continue;
-
-          final actorName = (ev['actorName'] as String?) ?? 'صديق';
-          final alarmTitle = (ev['alarmTitle'] as String?) ?? 'منبّه مشترك';
-          final alarmId = (ev['alarmId'] as String?) ?? '';
-          final status = (ev['status'] as String?) ?? 'done';
-          final atMillis = (ev['atMillis'] as num?)?.toInt() ??
-              DateTime.now().toUtc().millisecondsSinceEpoch;
-
-          final isDone = status == 'done';
-          await db.upsertNotification(
-            NotificationsTableCompanion(
-              id: Value(id),
-              title: Value(
-                isDone
-                    ? 'أنهى $actorName المنبّه ✓ • $alarmTitle'
-                    : 'فات $actorName المنبّه • $alarmTitle',
-              ),
-              body: Value(
-                isDone
-                    ? 'تم إيقاف/إنهاء المنبّه بنجاح على هاتف $actorName'
-                    : 'لم يرد $actorName على المنبّه في موعده',
-              ),
-              kind: Value(isDone ? 'buddy_done' : 'buddy_missed'),
-              alarmId: Value(alarmId),
-              createdAtUtc: Value(
-                DateTime.fromMillisecondsSinceEpoch(atMillis, isUtc: true),
-              ),
-              isRead: const Value(false),
-            ),
-          );
-        }
-      },
+      handleStatusEvents,
+      onError: (_) {},
+    );
+    _ownedStatusEventsSub?.cancel();
+    _ownedStatusEventsSub = fs.watchOwnedAlarmStatusEvents(uid).listen(
+      handleStatusEvents,
       onError: (_) {},
     );
 
@@ -173,6 +190,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Future<void> _refreshNativeSharedSync() async {
     final uid = ref.read(currentUserIdProvider);
     final phone = ref.read(currentUserPhoneProvider);
+    final name = ref.read(currentUserNameProvider);
     if (uid == 'local_user' || Firebase.apps.isEmpty) return;
     try {
       final projectId = Firebase.app().options.projectId;
@@ -186,6 +204,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
             projectId: projectId,
             uid: uid,
             phone: normalizedPhone,
+            name: name,
             idToken: idToken,
           );
     } catch (_) {}

@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'alarm_chat_screen.dart';
 import 'alarm_editor_screen.dart';
 import 'alarm_history_screen.dart';
+import 'help_screen.dart';
 
 class AlarmsTab extends ConsumerStatefulWidget {
   const AlarmsTab({super.key});
@@ -136,13 +137,25 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            const Icon(Icons.alarm_rounded, size: 22),
-            const SizedBox(width: 8),
-            Text(context.tr('U3m Alarm', 'منبه U3m')),
-          ],
+        title: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(
+            'assets/images/u3m_header_logo.png',
+            height: 42,
+            fit: BoxFit.contain,
+          ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline_rounded),
+            tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HelpScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [

@@ -396,6 +396,27 @@ class FirestoreService {
     });
   }
 
+  /// Streams status events from all alarms created by [myUid] (guaranteed delivery to creator).
+  Stream<List<Map<String, dynamic>>> watchOwnedAlarmStatusEvents(String myUid) {
+    if (myUid.isEmpty || myUid == 'local_user') {
+      return const Stream.empty();
+    }
+    return _db
+        .collection('alarms')
+        .where('ownerId', isEqualTo: myUid)
+        .snapshots()
+        .map((snap) {
+      final events = <Map<String, dynamic>>[];
+      for (final doc in snap.docs) {
+        final ev = doc.data()['lastStatusEvent'];
+        if (ev is Map<String, dynamic>) {
+          events.add(ev);
+        }
+      }
+      return events;
+    });
+  }
+
   Future<void> recordOccurrence({
     required String alarmId,
     required AlarmOccurrence occurrence,
