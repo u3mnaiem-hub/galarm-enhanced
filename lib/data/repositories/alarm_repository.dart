@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
 import '../../domain/services/recurrence_calculator.dart';
@@ -514,6 +515,85 @@ class AlarmRepository {
     await _native.stopRinging();
   }
 
+  /// Pre-snooze: delays an upcoming alarm by [minutes] (e.g. +15m) before it even rings.
+  Future<void> delayAlarmByMinutes(Alarm alarm, int minutes) async {
+    final nowUtc = DateTime.now().toUtc();
+    final baseUtc = RecurrenceCalculator.computeNextFireUtc(alarm, referenceUtc: nowUtc) ??
+        alarm.startAtUtc.toUtc();
+    final effectiveBase = baseUtc.isAfter(nowUtc) ? baseUtc : nowUtc;
+    final delayedTarget = effectiveBase.add(Duration(minutes: minutes));
+    final updated = alarm.copyWith(
+      state: AlarmState.upcoming,
+      isEnabled: true,
+      snoozedUntilUtc: delayedTarget,
+      updatedAtUtc: nowUtc,
+    );
+    await saveAlarm(updated, syncToRemote: false);
+  }
+
+  /// Skips only the next upcoming occurrence of a recurring alarm while keeping future repeats active.
+  Future<void> skipNextOccurrence(Alarm alarm) async {
+    if (!alarm.repeatRule.isRecurring) return;
+    final nowUtc = DateTime.now().toUtc();
+    final nextUtc = RecurrenceCalculator.computeNextFireUtc(
+      alarm.copyWith(clearSnooze: true),
+      referenceUtc: nowUtc,
+    );
+    if (nextUtc == null) return;
+    final afterNext = RecurrenceCalculator.computeNextFireUtc(
+      alarm.copyWith(clearSnooze: true),
+      referenceUtc: nextUtc.add(const Duration(seconds: 1)),
+    );
+    if (afterNext == null) return;
+    final updated = alarm.copyWith(
+      startAtUtc: afterNext,
+      state: AlarmState.upcoming,
+      isEnabled: true,
+      clearSnooze: true,
+      updatedAtUtc: nowUtc,
+    );
+    await saveAlarm(updated, syncToRemote: false);
+  }
+
+  /// Vacation Mode: pauses all currently enabled alarms (saving their IDs) or resumes them in 1 tap.
+  Future<int> setVacationMode(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('vacation_mode', enabled);
+    final rows = await _db.getActiveAlarms();
+
+    if (enabled) {
+      final pausedIds = <String>[];
+      for (final r in rows) {
+        if (!r.isEnabled) continue;
+        pausedIds.add(r.id);
+        final pRows = await _db.getParticipantsForAlarm(r.id);
+        final alarm = _mapRowToAlarm(r, pRows);
+        await saveAlarm(
+          alarm.copyWith(isEnabled: false, state: AlarmState.archived),
+          syncToRemote: false,
+        );
+      }
+      await prefs.setStringList('vacation_paused_ids', pausedIds);
+      return pausedIds.length;
+    } else {
+      final pausedIds = prefs.getStringList('vacation_paused_ids') ?? const [];
+      final pausedSet = pausedIds.toSet();
+      int resumed = 0;
+      for (final r in rows) {
+        if (!pausedSet.contains(r.id)) continue;
+        final pRows = await _db.getParticipantsForAlarm(r.id);
+        final alarm = _mapRowToAlarm(r, pRows);
+        await saveAlarm(
+          alarm.copyWith(isEnabled: true, state: AlarmState.upcoming),
+          syncToRemote: false,
+        );
+        resumed++;
+      }
+      await prefs.remove('vacation_paused_ids');
+      return resumed;
+    }
+  }
+
   Future<void> markOccurrenceMissed(Alarm alarm) async {
     final nowUtc = DateTime.now().toUtc();
     await _db.insertOccurrence(
@@ -730,6 +810,8 @@ class AlarmRepository {
       creatorTimezoneId: alarm.creatorTimezoneId,
       startAtMillis: alarm.startAtUtc.millisecondsSinceEpoch,
       occurrenceCount: alarm.occurrenceCount,
+      preAlarmMinutes: alarm.snoozeConfig.preAlarmMinutes,
+      wakeChallenge: alarm.snoozeConfig.wakeChallenge,
     );
   }
 

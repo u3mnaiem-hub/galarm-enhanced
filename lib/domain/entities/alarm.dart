@@ -118,12 +118,18 @@ class SnoozeConfig {
   final int maxSnoozeCount;
   final bool autoSnooze;
   final int ringDurationSeconds; // 0 = continuous until dismissed
+  final String categoryTag; // '', 'medicine', 'work', 'worship', 'appointments'
+  final int preAlarmMinutes; // 0 = off, 5, 10, 15, 30
+  final String wakeChallenge; // 'none', 'math', 'shake'
 
   const SnoozeConfig({
     this.snoozeDurationMinutes = 5,
     this.maxSnoozeCount = 3,
     this.autoSnooze = true,
     this.ringDurationSeconds = 0,
+    this.categoryTag = '',
+    this.preAlarmMinutes = 0,
+    this.wakeChallenge = 'none',
   });
 
   Map<String, dynamic> toJson() => {
@@ -131,6 +137,9 @@ class SnoozeConfig {
         'maxSnoozeCount': maxSnoozeCount,
         'autoSnooze': autoSnooze,
         'ringDurationSeconds': ringDurationSeconds,
+        'categoryTag': categoryTag,
+        'preAlarmMinutes': preAlarmMinutes,
+        'wakeChallenge': wakeChallenge,
       };
 
   factory SnoozeConfig.fromJson(Map<String, dynamic> json) => SnoozeConfig(
@@ -140,6 +149,9 @@ class SnoozeConfig {
         autoSnooze: json['autoSnooze'] as bool? ?? true,
         ringDurationSeconds:
             (json['ringDurationSeconds'] as num?)?.toInt() ?? 0,
+        categoryTag: (json['categoryTag'] as String?) ?? '',
+        preAlarmMinutes: (json['preAlarmMinutes'] as num?)?.toInt() ?? 0,
+        wakeChallenge: (json['wakeChallenge'] as String?) ?? 'none',
       );
 
   String toJsonString() => jsonEncode(toJson());

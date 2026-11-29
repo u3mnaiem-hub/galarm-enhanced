@@ -60,6 +60,9 @@ class AlarmRingingService : Service() {
         if (raw != null) {
             try {
                 val p = JSONObject(raw)
+                // Do not allow hardware keys to bypass an active Math/Shake wake-up challenge
+                val challenge = p.optString("wakeChallenge", "none")
+                if (challenge != "none" && challenge.isNotBlank()) return
                 AlarmRepeatHelper.recordHistoryEvent(this, p, "done", System.currentTimeMillis())
                 AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, p)
                 SharedAlarmSyncReceiver.publishStatusToFirestore(

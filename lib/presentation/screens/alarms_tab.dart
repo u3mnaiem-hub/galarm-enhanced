@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,11 @@ class AlarmsTab extends ConsumerStatefulWidget {
 class _AlarmsTabState extends ConsumerState<AlarmsTab>
     with WidgetsBindingObserver {
   AlarmType? _filterType; // null = All
+  String _filterTag = ''; // '' = All tags
+  bool _showSearch = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  Timer? _countdownTimer;
   bool _fullScreenOk = true;
   bool _overlayOk = true;
   bool _bannerDismissed = false;
@@ -29,12 +35,53 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(_checkDisplayPermissions);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
+    _searchCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  String _formatCountdown(BuildContext context, DateTime nextUtc) {
+    final nowUtc = DateTime.now().toUtc();
+    final diff = nextUtc.difference(nowUtc);
+    if (diff.isNegative) return '';
+    final totalMin = diff.inMinutes < 1 ? 1 : diff.inMinutes;
+    final days = totalMin ~/ (60 * 24);
+    final hours = (totalMin % (60 * 24)) ~/ 60;
+    final mins = totalMin % 60;
+    if (context.isAr) {
+      if (days > 0) return 'يرن بعد $days يوم و $hours س';
+      if (hours > 0 && mins > 0) return 'يرن بعد $hours س و $mins د';
+      if (hours > 0) return 'يرن بعد $hours ساعة';
+      return 'يرن بعد $mins دقيقة';
+    } else {
+      if (days > 0) return 'In ${days}d ${hours}h';
+      if (hours > 0 && mins > 0) return 'In ${hours}h ${mins}m';
+      if (hours > 0) return 'In ${hours}h';
+      return 'In ${mins}m';
+    }
+  }
+
+  String _labelForTag(BuildContext context, String tag) {
+    switch (tag) {
+      case 'medicine':
+        return context.tr('Medicine', 'دواء');
+      case 'work':
+        return context.tr('Work', 'عمل');
+      case 'worship':
+        return context.tr('Worship', 'عبادات');
+      case 'appointments':
+        return context.tr('Appointments', 'مواعيد');
+      default:
+        return '';
+    }
   }
 
   @override
@@ -132,6 +179,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
   Widget build(BuildContext context) {
     final alarmsAsync = ref.watch(alarmsStreamProvider);
     final use24h = ref.watch(use24HourFormatProvider);
+    final vacationMode = ref.watch(vacationModeProvider);
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -225,6 +273,19 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
         ),
         actions: [
           IconButton(
+            icon: Icon(_showSearch ? Icons.search_off_rounded : Icons.search_rounded),
+            tooltip: context.tr('Search alarms', 'بحث في المنبهات'),
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchCtrl.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.help_outline_rounded, size: 26),
             tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
             onPressed: () {
@@ -237,6 +298,75 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
       ),
       body: Column(
         children: [
+          if (vacationMode)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFD97706)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.beach_access_rounded, color: Color(0xFFB45309), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      context.tr(
+                        'Vacation Mode is ON — all alarms are paused.',
+                        'وضع الإجازة مفعّل — جميع المنبّهات متوقفة مؤقتاً.',
+                      ),
+                      style: const TextStyle(
+                        color: Color(0xFF78350F),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: const Color(0xFFD97706),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () async {
+                      await ref.read(alarmRepositoryProvider).setVacationMode(false);
+                      ref.read(vacationModeProvider.notifier).state = false;
+                    },
+                    child: Text(
+                      context.tr('Resume', 'استئناف'),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_showSearch)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: context.tr('Search by alarm name or note...', 'ابحث باسم المنبّه أو الملاحظة...'),
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                ),
+                onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+              ),
+            ),
           if (!_bannerDismissed && (!_fullScreenOk || !_overlayOk))
             Container(
               width: double.infinity,
@@ -343,6 +473,24 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     color: AppTheme.buddyPurple,
                     onTap: () => setState(() => _filterType = AlarmType.buddy),
                   ),
+                  const SizedBox(width: 8),
+                  for (final tag in const [
+                    ('medicine', 'Medicine', 'دواء'),
+                    ('work', 'Work', 'عمل'),
+                    ('worship', 'Worship', 'عبادات'),
+                    ('appointments', 'Appointments', 'مواعيد'),
+                  ]) ...[
+                    _FilterPill(
+                      label: context.tr(tag.$2, tag.$3),
+                      icon: Icons.label_outline_rounded,
+                      selected: _filterTag == tag.$1,
+                      color: cs.secondary,
+                      onTap: () => setState(
+                        () => _filterTag = _filterTag == tag.$1 ? '' : tag.$1,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                 ],
               ),
             ),
@@ -352,9 +500,18 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text(': $e')),
               data: (allAlarms) {
-                final alarms = _filterType == null
-                    ? allAlarms
-                    : allAlarms.where((a) => a.type == _filterType).toList();
+                final alarms = allAlarms.where((a) {
+                  if (_filterType != null && a.type != _filterType) return false;
+                  if (_filterTag.isNotEmpty &&
+                      a.snoozeConfig.categoryTag != _filterTag) {
+                    return false;
+                  }
+                  if (_searchQuery.isNotEmpty) {
+                    final hay = '${a.title} ${a.notes}'.toLowerCase();
+                    if (!hay.contains(_searchQuery)) return false;
+                  }
+                  return true;
+                }).toList();
 
                 if (alarms.isEmpty) {
                   return Center(
@@ -666,6 +823,87 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             ),
                                           ),
                                         ),
+                                      if (alarm.isEnabled && nextUtc.isAfter(DateTime.now().toUtc()))
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.primary.withOpacity(0.12),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            _formatCountdown(context, nextUtc),
+                                            style: TextStyle(
+                                              color: cs.primary,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      if (alarm.snoozeConfig.categoryTag.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.secondaryContainer,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            _labelForTag(context, alarm.snoozeConfig.categoryTag),
+                                            style: TextStyle(
+                                              color: cs.onSecondaryContainer,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      if (alarm.snoozeConfig.preAlarmMinutes > 0)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.teal.withOpacity(0.14),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            context.tr(
+                                              '-${alarm.snoozeConfig.preAlarmMinutes}m',
+                                              'قبل ${alarm.snoozeConfig.preAlarmMinutes}د',
+                                            ),
+                                            style: const TextStyle(
+                                              color: Color(0xFF0F766E),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      if (alarm.snoozeConfig.wakeChallenge != 'none')
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.amber.withOpacity(0.20),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            alarm.snoozeConfig.wakeChallenge == 'math'
+                                                ? context.tr('Math', 'حساب')
+                                                : context.tr('Shake', 'هزّ'),
+                                            style: const TextStyle(
+                                              color: Color(0xFF92400E),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
                                       if (isMissed)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
@@ -747,6 +985,57 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               ),
                                             ),
                                           ),
+                                        ),
+                                      if (alarm.isEnabled)
+                                        _ActionChipButton(
+                                          icon: Icons.more_time_rounded,
+                                          label: context.tr('+15m', '+15د'),
+                                          color: const Color(0xFFD97706),
+                                          onTap: () async {
+                                            await ref
+                                                .read(alarmRepositoryProvider)
+                                                .delayAlarmByMinutes(alarm, 15);
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    context.tr(
+                                                      'Delayed "${alarm.title}" by 15 min',
+                                                      'تم تأجيل "${alarm.title}" 15 دقيقة',
+                                                    ),
+                                                  ),
+                                                  duration: const Duration(seconds: 2),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      if (alarm.isEnabled &&
+                                          alarm.repeatRule.isRecurring)
+                                        _ActionChipButton(
+                                          icon: Icons.skip_next_rounded,
+                                          label: context.tr('Skip', 'تخطي'),
+                                          color: const Color(0xFF6366F1),
+                                          onTap: () async {
+                                            await ref
+                                                .read(alarmRepositoryProvider)
+                                                .skipNextOccurrence(alarm);
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    context.tr(
+                                                      'Skipped next occurrence of "${alarm.title}"',
+                                                      'تم تخطي الموعد القادم لمنبّه "${alarm.title}"',
+                                                    ),
+                                                  ),
+                                                  duration: const Duration(seconds: 2),
+                                                ),
+                                              );
+                                            }
+                                          },
                                         ),
                                       _ActionChipButton(
                                         icon: Icons.check_circle_outline,

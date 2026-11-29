@@ -45,6 +45,9 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   late int _maxSnoozeCount;
   late int _ringDurationSec;
   late bool _autoSnooze;
+  late String _categoryTag;
+  late int _preAlarmMinutes;
+  late String _wakeChallenge;
 
   late String _ringtoneUri;
   late double _volume;
@@ -86,6 +89,9 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     _maxSnoozeCount = e?.snoozeConfig.maxSnoozeCount ?? 3;
     _ringDurationSec = e?.snoozeConfig.ringDurationSeconds ?? 0;
     _autoSnooze = e?.snoozeConfig.autoSnooze ?? true;
+    _categoryTag = e?.snoozeConfig.categoryTag ?? '';
+    _preAlarmMinutes = e?.snoozeConfig.preAlarmMinutes ?? 0;
+    _wakeChallenge = e?.snoozeConfig.wakeChallenge ?? 'none';
 
     final mainDefaultUri = ref.read(defaultRingtoneUriProvider);
     _ringtoneUri = e?.ringtoneUri ?? mainDefaultUri;
@@ -204,6 +210,9 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         maxSnoozeCount: _maxSnoozeCount,
         autoSnooze: _autoSnooze,
         ringDurationSeconds: _ringDurationSec,
+        categoryTag: _categoryTag,
+        preAlarmMinutes: _preAlarmMinutes,
+        wakeChallenge: _wakeChallenge,
       ),
       ringtoneUri: _ringtoneUri,
       volume: _volume,
@@ -900,6 +909,103 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                                 ),
                               ),
                             ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Category Tag, Pre-Alarm Reminder & Wake-up Challenge
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.tr('Category Tag', 'تصنيف المنبّه (وسم)'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ('', context.tr('None', 'بدون')),
+                          ('medicine', context.tr('Medicine', 'دواء')),
+                          ('work', context.tr('Work', 'عمل')),
+                          ('worship', context.tr('Worship', 'عبادات')),
+                          ('appointments', context.tr('Appointments', 'مواعيد')),
+                        ].map((entry) {
+                          final selected = _categoryTag == entry.$1;
+                          return ChoiceChip(
+                            label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
+                            selected: selected,
+                            onSelected: (_) => setState(() => _categoryTag = entry.$1),
+                          );
+                        }).toList(),
+                      ),
+                      const Divider(height: 20),
+                      Row(
+                        children: [
+                          const Icon(Icons.notifications_paused_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.tr(
+                                'Pre-Alarm Early Reminder',
+                                'تذكير هادئ قبل المنبّه',
+                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                          ),
+                          DropdownButton<int>(
+                            underline: const SizedBox.shrink(),
+                            value: _preAlarmMinutes,
+                            items: [
+                              DropdownMenuItem(value: 0, child: Text(context.tr('Off', 'إيقاف'))),
+                              DropdownMenuItem(value: 5, child: Text(context.tr('5 min before', 'قبل 5 دقائق'))),
+                              DropdownMenuItem(value: 10, child: Text(context.tr('10 min before', 'قبل 10 دقائق'))),
+                              DropdownMenuItem(value: 15, child: Text(context.tr('15 min before', 'قبل 15 دقيقة'))),
+                              DropdownMenuItem(value: 30, child: Text(context.tr('30 min before', 'قبل 30 دقيقة'))),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setState(() => _preAlarmMinutes = v);
+                            },
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Row(
+                        children: [
+                          const Icon(Icons.psychology_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.tr(
+                                'Wake-up Challenge',
+                                'تحدّي الاستيقاظ لإغلاق المنبّه',
+                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                          ),
+                          DropdownButton<String>(
+                            underline: const SizedBox.shrink(),
+                            value: _wakeChallenge,
+                            items: [
+                              DropdownMenuItem(value: 'none', child: Text(context.tr('None', 'بدون تحدّي'))),
+                              DropdownMenuItem(value: 'math', child: Text(context.tr('Math Problem', 'مسألة حسابية'))),
+                              DropdownMenuItem(value: 'shake', child: Text(context.tr('Shake Phone', 'هزّ الهاتف'))),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setState(() => _wakeChallenge = v);
+                            },
+                          ),
                         ],
                       ),
                     ],

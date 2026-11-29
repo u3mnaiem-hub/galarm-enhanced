@@ -70,6 +70,22 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
     Future.microtask(_syncAlarmsWithNative);
     Future.microtask(_initFirebaseSyncAndFcm);
+    Future.microtask(_checkWidgetOpenVoice);
+  }
+
+  Future<void> _checkWidgetOpenVoice() async {
+    try {
+      final openVoice =
+          await ref.read(nativeAlarmChannelProvider).consumeOpenVoiceFlag();
+      if (openVoice && mounted) {
+        setState(() => _index = 0);
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => const VoiceAssistantSheet(),
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -198,6 +214,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (state == AppLifecycleState.resumed) {
       _syncAlarmsWithNative();
       _refreshNativeSharedSync();
+      _checkWidgetOpenVoice();
     }
   }
 

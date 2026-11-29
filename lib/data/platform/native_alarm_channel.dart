@@ -23,6 +23,8 @@ class NativeAlarmChannel {
     required String creatorTimezoneId,
     required int startAtMillis,
     required int occurrenceCount,
+    int preAlarmMinutes = 0,
+    String wakeChallenge = 'none',
   }) async {
     final result = await _channel.invokeMethod<bool>('scheduleExactAlarm', {
       'requestCode': alarmRequestCode,
@@ -43,8 +45,18 @@ class NativeAlarmChannel {
       'creatorTimezoneId': creatorTimezoneId,
       'startAtMillis': startAtMillis,
       'occurrenceCount': occurrenceCount,
+      'preAlarmMinutes': preAlarmMinutes,
+      'wakeChallenge': wakeChallenge,
     });
     return result ?? false;
+  }
+
+  Future<bool> consumeOpenVoiceFlag() async {
+    try {
+      return await _channel.invokeMethod<bool>('consumeOpenVoiceFlag') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<Map<String, dynamic>>> consumeHistoryEvents() async {

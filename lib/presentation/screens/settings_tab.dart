@@ -364,6 +364,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final offlineVoiceMode = ref.watch(offlineVoiceModeProvider);
     final micOpacity = ref.watch(micButtonOpacityProvider);
     final micBlinkCount = ref.watch(micButtonBlinkCountProvider);
+    final vacationMode = ref.watch(vacationModeProvider);
     final currentUid = ref.watch(currentUserIdProvider);
     final currentPhone = ref.watch(currentUserPhoneProvider);
     final currentName = ref.watch(currentUserNameProvider);
@@ -480,6 +481,58 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ),
             ),
           ),
+          // Vacation Mode Card (Pause / Resume all alarms in 1 tap)
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: SwitchListTile(
+              secondary: Icon(
+                Icons.beach_access_rounded,
+                color: vacationMode
+                    ? const Color(0xFFD97706)
+                    : Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                context.tr('Vacation Mode (Pause All Alarms)', 'وضع الإجازة (إيقاف مؤقت لكل المنبّهات)'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                vacationMode
+                    ? context.tr(
+                        'All alarms are paused. Toggle off to restore them.',
+                        'كل المنبّهات متوقفة مؤقتاً. أغلقه لإعادة تشغيلها بضغطة واحدة.',
+                      )
+                    : context.tr(
+                        'Temporarily pause all enabled alarms without losing them',
+                        'إيقاف كل المنبّهات المفعّلة مؤقتاً أثناء الإجازة ثم استعادتها لاحقاً',
+                      ),
+              ),
+              value: vacationMode,
+              onChanged: (v) async {
+                final count = await ref
+                    .read(alarmRepositoryProvider)
+                    .setVacationMode(v);
+                ref.read(vacationModeProvider.notifier).state = v;
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        v
+                            ? context.tr(
+                                'Vacation Mode ON — paused $count alarms.',
+                                'تم تفعيل وضع الإجازة — تم إيقاف $count منبّه مؤقتاً.',
+                              )
+                            : context.tr(
+                                'Vacation Mode OFF — resumed $count alarms.',
+                                'تم إنهاء وضع الإجازة — تم إعادة تشغيل $count منبّه.',
+                              ),
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+
           // Appearance & Language Section (organized cleanly in one modern card)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),

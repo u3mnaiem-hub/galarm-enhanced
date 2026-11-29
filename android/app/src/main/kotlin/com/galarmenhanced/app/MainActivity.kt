@@ -22,7 +22,9 @@ import androidx.core.content.FileProvider
 import com.galarmenhanced.app.alarm.AlarmReceiver
 import com.galarmenhanced.app.alarm.AlarmRepeatHelper
 import com.galarmenhanced.app.alarm.AlarmRingingService
+import com.galarmenhanced.app.alarm.PreAlarmReceiver
 import com.galarmenhanced.app.alarm.SharedAlarmSyncReceiver
+import com.galarmenhanced.app.alarm.U3mAlarmWidgetProvider
 import com.galarmenhanced.app.voice.VoiceAssistantChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -35,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private var voiceChannel: VoiceAssistantChannel? = null
     private var pendingBackupContent: String? = null
     private var pendingBackupResult: MethodChannel.Result? = null
+    private var pendingOpenVoiceFromWidget: Boolean = false
 
     companion object {
         private const val REQ_SAVE_BACKUP = 2005
@@ -97,6 +100,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra("open_voice", false) == true) {
+            pendingOpenVoiceFromWidget = true
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     this,
@@ -109,6 +115,14 @@ class MainActivity : FlutterActivity() {
                     1001
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_voice", false)) {
+            pendingOpenVoiceFromWidget = true
         }
     }
 
@@ -264,6 +278,11 @@ class MainActivity : FlutterActivity() {
                         SharedAlarmSyncReceiver.startPolling(this)
                         result.success(true)
                     }
+                    "consumeOpenVoiceFlag" -> {
+                        val flag = pendingOpenVoiceFromWidget
+                        pendingOpenVoiceFromWidget = false
+                        result.success(flag)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -367,6 +386,8 @@ class MainActivity : FlutterActivity() {
         val creatorTimezoneId = args["creatorTimezoneId"] as? String ?: "UTC"
         val startAtMillis = (args["startAtMillis"] as? Number)?.toLong() ?: triggerAtMillis
         val occurrenceCount = (args["occurrenceCount"] as? Number)?.toInt() ?: 0
+        val preAlarmMinutes = (args["preAlarmMinutes"] as? Number)?.toInt() ?: 0
+        val wakeChallenge = args["wakeChallenge"] as? String ?: "none"
 
         // Persist alarm metadata so BootCompletedReceiver can reschedule after reboot/timezone change
         val prefs = getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
@@ -389,13 +410,59 @@ class MainActivity : FlutterActivity() {
             put("creatorTimezoneId", creatorTimezoneId)
             put("startAtMillis", startAtMillis)
             put("occurrenceCount", occurrenceCount)
+            put("preAlarmMinutes", preAlarmMinutes)
+            put("wakeChallenge", wakeChallenge)
         }
         prefs.edit()
             .putString("alarm_$alarmId", payload.toString())
             .putLong("synced_shared_$alarmId", startAtMillis)
             .apply()
 
-        return scheduleWithAlarmManager(this, payload)
+        scheduleOrCancelPreAlarm(requestCode, alarmId, title, triggerAtMillis, preAlarmMinutes)
+        val ok = scheduleWithAlarmManager(this, payload)
+        U3mAlarmWidgetProvider.updateAllWidgets(this)
+        return ok
+    }
+
+    private fun scheduleOrCancelPreAlarm(
+        requestCode: Int,
+        alarmId: String,
+        title: String,
+        triggerAtMillis: Long,
+        preAlarmMinutes: Int
+    ) {
+        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val preCode = requestCode xor 0x5A5A
+        val preIntent = Intent(this, PreAlarmReceiver::class.java).apply {
+            putExtra("alarmId", alarmId)
+            putExtra("title", title)
+            putExtra("preAlarmMinutes", preAlarmMinutes)
+        }
+        val pi = PendingIntent.getBroadcast(
+            this,
+            preCode,
+            preIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(pi)
+        if (preAlarmMinutes > 0) {
+            val preTime = triggerAtMillis - (preAlarmMinutes * 60_000L)
+            if (preTime > System.currentTimeMillis() + 5_000L) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, preTime, pi)
+                    } else {
+                        am.setExact(AlarmManager.RTC_WAKEUP, preTime, pi)
+                    }
+                } catch (_: SecurityException) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, preTime, pi)
+                    } else {
+                        am.set(AlarmManager.RTC_WAKEUP, preTime, pi)
+                    }
+                }
+            }
+        }
     }
 
     private fun cancelAlarm(requestCode: Int, alarmId: String) {
@@ -409,9 +476,18 @@ class MainActivity : FlutterActivity() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         am.cancel(pi)
+        // Cancel any associated pre-alarm reminder
+        val prePi = PendingIntent.getBroadcast(
+            this,
+            effectiveCode xor 0x5A5A,
+            Intent(this, PreAlarmReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(prePi)
         getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
             .edit()
             .remove("alarm_$alarmId")
             .apply()
+        U3mAlarmWidgetProvider.updateAllWidgets(this)
     }
 }

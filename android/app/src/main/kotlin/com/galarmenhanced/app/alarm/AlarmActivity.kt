@@ -8,22 +8,39 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.galarmenhanced.app.MainActivity
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.sqrt
+import kotlin.random.Random
 
-class AlarmActivity : Activity() {
+class AlarmActivity : Activity(), SensorEventListener {
     private var currentPayloadRaw: String = "{}"
+    private var activeChallenge: String = "none"
+    private var mathExpectedAnswer: Int = 0
+    private var mathInputView: EditText? = null
+    private var mathErrorView: TextView? = null
+
+    private var sensorManager: SensorManager? = null
+    private var shakeCount: Int = 0
+    private val shakeTarget: Int = 8
+    private var lastShakeTimeMs: Long = 0L
+    private var shakeStatusView: TextView? = null
 
     private val closeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -47,8 +64,11 @@ class AlarmActivity : Activity() {
             if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
                 event.keyCode == KeyEvent.KEYCODE_POWER
             ) {
-                silenceAlarmNow()
-                return true
+                // Only allow instant hardware silence when no wake-up challenge is active
+                if (activeChallenge == "none") {
+                    silenceAlarmNow()
+                    return true
+                }
             }
         }
         return super.dispatchKeyEvent(event)
@@ -58,8 +78,10 @@ class AlarmActivity : Activity() {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             keyCode == KeyEvent.KEYCODE_POWER
         ) {
-            silenceAlarmNow()
-            return true
+            if (activeChallenge == "none") {
+                silenceAlarmNow()
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -88,8 +110,33 @@ class AlarmActivity : Activity() {
         try {
             unregisterReceiver(closeReceiver)
         } catch (_: Exception) {}
+        try {
+            sensorManager?.unregisterListener(this)
+        } catch (_: Exception) {}
         super.onDestroy()
     }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (activeChallenge != "shake" || event == null) return
+        val x = event.values[0]
+        val y = event.values[1]
+        val z = event.values[2]
+        val accel = sqrt((x * x + y * y + z * z).toDouble()) - SensorManager.GRAVITY_EARTH
+        val now = System.currentTimeMillis()
+        if (accel > 10.5 && now - lastShakeTimeMs > 320L) {
+            lastShakeTimeMs = now
+            shakeCount++
+            shakeStatusView?.text = "هزّ الهاتف لإيقاف المنبّه • $shakeCount / $shakeTarget"
+            if (shakeCount >= shakeTarget) {
+                try {
+                    sensorManager?.unregisterListener(this)
+                } catch (_: Throwable) {}
+                silenceAlarmNow()
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun configureLockScreenFlags() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -109,6 +156,14 @@ class AlarmActivity : Activity() {
     }
 
     private fun renderAlarmUi(currentIntent: Intent) {
+        try {
+            sensorManager?.unregisterListener(this)
+        } catch (_: Throwable) {}
+        shakeCount = 0
+        mathInputView = null
+        mathErrorView = null
+        shakeStatusView = null
+
         val payloadRaw = currentIntent.getStringExtra("payload") ?: "{}"
         currentPayloadRaw = payloadRaw
         val payload = JSONObject(payloadRaw)
@@ -117,6 +172,7 @@ class AlarmActivity : Activity() {
         val snoozeMinutes = payload.optInt("snoozeDurationMinutes", 5)
         val currentSnoozeCount = payload.optInt("currentSnoozeCount", 0)
         val triggerMillis = payload.optLong("triggerAtMillis", System.currentTimeMillis())
+        activeChallenge = payload.optString("wakeChallenge", "none")
 
         val timeFmt = SimpleDateFormat("hh:mm a", Locale.getDefault())
         val currentTimeStr = timeFmt.format(Date())
@@ -126,7 +182,7 @@ class AlarmActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#11131A"))
-            setPadding(64, 96, 64, 96)
+            setPadding(56, 72, 56, 72)
         }
 
         val appHeaderView = TextView(this).apply {
@@ -134,22 +190,22 @@ class AlarmActivity : Activity() {
             textSize = 16f
             setTextColor(Color.parseColor("#80CBC4"))
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
+            setPadding(0, 0, 0, 12)
         }
 
         val timeView = TextView(this).apply {
             text = currentTimeStr
-            textSize = 52f
+            textSize = 48f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
         val titleView = TextView(this).apply {
             text = title
-            textSize = 28f
+            textSize = 26f
             setTextColor(Color.parseColor("#80CBC4"))
             gravity = Gravity.CENTER
-            setPadding(0, 28, 0, 12)
+            setPadding(0, 20, 0, 10)
         }
 
         val descriptionText = buildString {
@@ -164,38 +220,116 @@ class AlarmActivity : Activity() {
 
         val notesView = TextView(this).apply {
             text = if (descriptionText.isNotBlank()) descriptionText else "Alarm is ringing"
-            textSize = 18f
+            textSize = 16f
             setTextColor(Color.parseColor("#E0E0E0"))
             gravity = Gravity.CENTER
-            setPadding(16, 8, 16, 56)
+            setPadding(16, 4, 16, 28)
         }
 
         val lp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            setMargins(0, 16, 0, 16)
+            setMargins(0, 12, 0, 12)
         }
 
-        val doneBtn = Button(this).apply {
-            text = "Stop / Done"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 32f
-                setColor(Color.parseColor("#00897B"))
+        root.addView(appHeaderView)
+        root.addView(timeView)
+        root.addView(titleView)
+        root.addView(notesView)
+
+        if (activeChallenge == "math") {
+            val a = Random.nextInt(6, 24)
+            val b = Random.nextInt(4, 19)
+            mathExpectedAnswer = a + b
+
+            val challengeTitle = TextView(this).apply {
+                text = "تحدّي الاستيقاظ: كم ناتج $a + $b ؟"
+                textSize = 20f
+                setTextColor(Color.parseColor("#FDE047"))
+                gravity = Gravity.CENTER
+                setPadding(0, 8, 0, 12)
             }
-            setPadding(32, 32, 32, 32)
-            layoutParams = lp
-            setOnClickListener {
-                val doneIntent = Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                    action = AlarmRingingService.ACTION_DONE
-                    putExtra("payload", payloadRaw)
+            val input = EditText(this).apply {
+                hint = "اكتب الإجابة هنا"
+                setHintTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.WHITE)
+                textSize = 22f
+                gravity = Gravity.CENTER
+                inputType = InputType.TYPE_CLASS_NUMBER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 20f
+                    setColor(Color.parseColor("#1E293B"))
+                    setStroke(3, Color.parseColor("#FDE047"))
                 }
-                startService(doneIntent)
-                finish()
+                setPadding(24, 24, 24, 24)
+                layoutParams = lp
             }
+            val errView = TextView(this).apply {
+                text = ""
+                textSize = 14f
+                setTextColor(Color.parseColor("#F87171"))
+                gravity = Gravity.CENTER
+            }
+            mathInputView = input
+            mathErrorView = errView
+            root.addView(challengeTitle)
+            root.addView(input)
+            root.addView(errView)
+        } else if (activeChallenge == "shake") {
+            val shakeView = TextView(this).apply {
+                text = "هزّ الهاتف لإيقاف المنبّه • 0 / $shakeTarget"
+                textSize = 20f
+                setTextColor(Color.parseColor("#FDE047"))
+                gravity = Gravity.CENTER
+                setPadding(16, 20, 16, 20)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 20f
+                    setColor(Color.parseColor("#1E293B"))
+                    setStroke(3, Color.parseColor("#FDE047"))
+                }
+                layoutParams = lp
+            }
+            shakeStatusView = shakeView
+            root.addView(shakeView)
+
+            sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val accel = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accel != null) {
+                sensorManager?.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                activeChallenge = "none"
+            }
+        }
+
+        if (activeChallenge != "shake") {
+            val doneBtn = Button(this).apply {
+                text = if (activeChallenge == "math") "تأكيد الإجابة وإيقاف / Stop" else "Stop / Done"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 32f
+                    setColor(Color.parseColor("#00897B"))
+                }
+                setPadding(32, 28, 32, 28)
+                layoutParams = lp
+                setOnClickListener {
+                    if (activeChallenge == "math") {
+                        val entered = mathInputView?.text?.toString()?.trim()?.toIntOrNull()
+                        if (entered == mathExpectedAnswer) {
+                            silenceAlarmNow()
+                        } else {
+                            mathErrorView?.text = "إجابة غير صحيحة، حاول مرة أخرى"
+                        }
+                    } else {
+                        silenceAlarmNow()
+                    }
+                }
+            }
+            root.addView(doneBtn)
         }
 
         val snoozeBtn = Button(this).apply {
@@ -207,7 +341,7 @@ class AlarmActivity : Activity() {
                 cornerRadius = 32f
                 setColor(Color.parseColor("#3949AB"))
             }
-            setPadding(32, 32, 32, 32)
+            setPadding(32, 28, 32, 28)
             layoutParams = lp
             setOnClickListener {
                 val snoozeIntent = Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
@@ -219,13 +353,7 @@ class AlarmActivity : Activity() {
             }
         }
 
-        root.addView(appHeaderView)
-        root.addView(timeView)
-        root.addView(titleView)
-        root.addView(notesView)
-        root.addView(doneBtn)
         root.addView(snoozeBtn)
-
         setContentView(root)
     }
 }
