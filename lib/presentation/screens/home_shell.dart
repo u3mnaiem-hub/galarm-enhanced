@@ -33,10 +33,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
   StreamSubscription<List<Map<String, dynamic>>>? _statusEventsSub;
   StreamSubscription<List<Map<String, dynamic>>>? _ownedStatusEventsSub;
 
-  // Red mic button 10-second blinking animation on app start
+  // Red mic button configurable blinking animation on app start
   late final AnimationController _micBlinkCtrl;
-  Timer? _micBlinkStopTimer;
-  bool _isMicBlinking = true;
+  int _remainingBlinks = 0;
+  bool _isMicBlinking = false;
 
   @override
   void initState() {
@@ -46,12 +46,27 @@ class _HomeShellState extends ConsumerState<HomeShell>
     _micBlinkCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 520),
-    )..repeat(reverse: true);
-    _micBlinkStopTimer = Timer(const Duration(seconds: 10), () {
-      if (!mounted) return;
-      _micBlinkCtrl.stop();
-      setState(() => _isMicBlinking = false);
+    );
+    _micBlinkCtrl.addStatusListener((status) {
+      if (!_isMicBlinking) return;
+      if (status == AnimationStatus.completed) {
+        _micBlinkCtrl.reverse();
+      } else if (status == AnimationStatus.dismissed) {
+        _remainingBlinks--;
+        if (_remainingBlinks > 0) {
+          _micBlinkCtrl.forward();
+        } else if (mounted) {
+          setState(() => _isMicBlinking = false);
+        }
+      }
     });
+
+    final initialBlinks = ref.read(micButtonBlinkCountProvider);
+    if (initialBlinks > 0) {
+      _remainingBlinks = initialBlinks;
+      _isMicBlinking = true;
+      _micBlinkCtrl.forward();
+    }
 
     Future.microtask(_syncAlarmsWithNative);
     Future.microtask(_initFirebaseSyncAndFcm);
@@ -59,7 +74,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   void dispose() {
-    _micBlinkStopTimer?.cancel();
     _micBlinkCtrl.dispose();
     _sharedByUidSub?.cancel();
     _sharedByPhoneSub?.cancel();
@@ -226,16 +240,21 @@ class _HomeShellState extends ConsumerState<HomeShell>
   ];
 
   Widget _buildRedMicButton(BuildContext context) {
-    // Always red regardless of selected color theme, ~4x area of small FAB (84x84 vs 40x40),
-    // semi-transparent so underlying text shows through, blinking for first 10 seconds.
+    // Always red regardless of selected color theme, 84x84 circular,
+    // user-configurable opacity & blink count from Settings.
     const alwaysRed = Color(0xFFDC2626);
+    final baseOpacity = ref.watch(micButtonOpacityProvider).clamp(0.25, 1.0);
     return AnimatedBuilder(
       animation: _micBlinkCtrl,
       builder: (context, child) {
-        final double bgOpacity =
-            _isMicBlinking ? (0.28 + (_micBlinkCtrl.value * 0.50)) : 0.68;
-        final double iconOpacity =
-            _isMicBlinking ? (0.55 + (_micBlinkCtrl.value * 0.45)) : 0.92;
+        final double minBlink = (baseOpacity * 0.35).clamp(0.15, 0.50);
+        final double maxBlink = (baseOpacity + 0.18).clamp(0.45, 1.0);
+        final double bgOpacity = _isMicBlinking
+            ? (minBlink + (_micBlinkCtrl.value * (maxBlink - minBlink)))
+            : baseOpacity;
+        final double iconOpacity = _isMicBlinking
+            ? (0.55 + (_micBlinkCtrl.value * 0.45))
+            : (baseOpacity + 0.24).clamp(0.55, 1.0);
         return Material(
           color: alwaysRed.withOpacity(bgOpacity),
           shape: CircleBorder(

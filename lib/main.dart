@@ -36,6 +36,8 @@ Future<void> main() async {
   final savedSkipVoiceConfirm =
       prefs.getBool('skip_voice_confirmation') ?? false;
   final savedOfflineVoiceMode = prefs.getBool('offline_voice_mode') ?? false;
+  final savedMicOpacity = (prefs.getDouble('mic_button_opacity') ?? 0.68).clamp(0.25, 1.0);
+  final savedMicBlinkCount = (prefs.getInt('mic_button_blink_count') ?? 10).clamp(0, 20);
   final savedLocaleCode = prefs.getString('locale_code');
   final savedThemeStr = prefs.getString('theme_mode');
   final savedColorTheme = AppTheme.parseTheme(prefs.getString('color_theme'));
@@ -72,6 +74,8 @@ Future<void> main() async {
         skipVoiceConfirmationProvider
             .overrideWith((ref) => savedSkipVoiceConfirm),
         offlineVoiceModeProvider.overrideWith((ref) => savedOfflineVoiceMode),
+        micButtonOpacityProvider.overrideWith((ref) => savedMicOpacity),
+        micButtonBlinkCountProvider.overrideWith((ref) => savedMicBlinkCount),
         currentUserIdProvider.overrideWith((ref) => initialUid),
         currentUserNameProvider.overrideWith((ref) => initialName),
         currentUserPhoneProvider.overrideWith((ref) => initialPhone),

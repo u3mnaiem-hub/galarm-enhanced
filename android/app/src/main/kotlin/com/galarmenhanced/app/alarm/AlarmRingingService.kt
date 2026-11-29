@@ -369,24 +369,35 @@ class AlarmRingingService : Service() {
         val ringtoneDefaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         val notifUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        if (ringtoneUri.isNotBlank() &&
-            ringtoneUri != "default" &&
-            ringtoneUri != "chime" &&
-            ringtoneUri != "radar"
-        ) {
-            if (ringtoneUri.startsWith("/")) {
-                val f = java.io.File(ringtoneUri)
-                if (f.exists()) candidates.add(Uri.fromFile(f))
-            } else {
-                try {
-                    candidates.add(Uri.parse(ringtoneUri))
-                } catch (_: Exception) {
+        if (ringtoneUri == "phone_notification") {
+            if (notifUri != null) candidates.add(notifUri)
+            if (alarmUri != null) candidates.add(alarmUri)
+            if (ringtoneDefaultUri != null) candidates.add(ringtoneDefaultUri)
+        } else {
+            if (ringtoneUri.isNotBlank() &&
+                ringtoneUri != "default" &&
+                ringtoneUri != "chime" &&
+                ringtoneUri != "radar"
+            ) {
+                if (ringtoneUri.startsWith("/")) {
+                    val f = java.io.File(ringtoneUri)
+                    if (f.exists()) {
+                        candidates.add(Uri.fromFile(f))
+                    } else if (notifUri != null) {
+                        // Missing custom file -> fall back to phone's default notification tone
+                        candidates.add(notifUri)
+                    }
+                } else {
+                    try {
+                        candidates.add(Uri.parse(ringtoneUri))
+                    } catch (_: Exception) {
+                    }
                 }
             }
+            if (alarmUri != null) candidates.add(alarmUri)
+            if (ringtoneDefaultUri != null) candidates.add(ringtoneDefaultUri)
+            if (notifUri != null && !candidates.contains(notifUri)) candidates.add(notifUri)
         }
-        if (alarmUri != null) candidates.add(alarmUri)
-        if (ringtoneDefaultUri != null) candidates.add(ringtoneDefaultUri)
-        if (notifUri != null) candidates.add(notifUri)
 
         val usage = if (ringOnVibrateSilent) {
             AudioAttributes.USAGE_ALARM

@@ -405,8 +405,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     final isMissed = alarm.state == AlarmState.missed;
                     final accent = _accentForAlarm(alarm, cs, isMissed);
 
+                    final titleLen = alarm.title.trim().length;
+                    final double dynamicTitleSize = titleLen <= 20
+                        ? 14.0
+                        : (titleLen <= 34 ? 12.6 : 11.4);
+
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
+                      margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
                         color: isDark
                             ? (alarm.isEnabled
@@ -415,37 +420,37 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             : (alarm.isEnabled
                                 ? Colors.white
                                 : const Color(0xFFF8FAFC)),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: alarm.isEnabled
                               ? accent.withOpacity(isDark ? 0.45 : 0.30)
                               : cs.outlineVariant.withOpacity(0.55),
-                          width: 1.2,
+                          width: 1.1,
                         ),
                         boxShadow: [
                           BoxShadow(
                             color: isDark
-                                ? Colors.black.withOpacity(0.80)
-                                : const Color(0xFF0F172A).withOpacity(0.30),
-                            blurRadius: 18,
-                            spreadRadius: 1.5,
-                            offset: const Offset(0, 8),
+                                ? Colors.black.withOpacity(0.75)
+                                : const Color(0xFF0F172A).withOpacity(0.24),
+                            blurRadius: 12,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 5),
                           ),
                           BoxShadow(
                             color: isDark
-                                ? Colors.black.withOpacity(0.55)
-                                : accent.withOpacity(0.18),
-                            blurRadius: 8,
+                                ? Colors.black.withOpacity(0.50)
+                                : accent.withOpacity(0.14),
+                            blurRadius: 6,
                             spreadRadius: 0,
-                            offset: const Offset(0, 3),
+                            offset: const Offset(0, 2),
                           ),
                         ],
                       ),
                       child: Material(
                         color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(14),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
@@ -453,27 +458,28 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             ),
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(17),
+                            borderRadius: BorderRadius.circular(13),
                             child: Container(
                               decoration: BoxDecoration(
                                 border: BorderDirectional(
                                   start: BorderSide(
                                     color: accent,
-                                    width: 5,
+                                    width: 4.5,
                                   ),
                                 ),
                               ),
-                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                              padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 6,
+                                          horizontal: 7,
+                                          vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
                                           gradient: alarm.isEnabled
@@ -492,12 +498,12 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               ? null
                                               : cs.surfaceContainerHighest,
                                           borderRadius:
-                                              BorderRadius.circular(12),
+                                              BorderRadius.circular(9),
                                         ),
                                         child: Text(
                                           fmt.format(localTime),
                                           style: TextStyle(
-                                            fontSize: 17,
+                                            fontSize: 13.5,
                                             fontWeight: FontWeight.w800,
                                             color: isMissed
                                                 ? const Color(0xFFDC2626)
@@ -509,31 +515,32 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(width: 8),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Text(
                                               alarm.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                                              softWrap: true,
                                               style: TextStyle(
-                                                fontSize: 14.5,
+                                                fontSize: dynamicTitleSize,
+                                                height: 1.25,
                                                 fontWeight: FontWeight.w700,
                                                 color: alarm.isEnabled
                                                     ? cs.onSurface
                                                     : cs.onSurfaceVariant,
                                               ),
                                             ),
-                                            const SizedBox(height: 2),
+                                            const SizedBox(height: 1),
                                             Text(
                                               '${dateFmt.format(localTime)}${alarm.notes.isNotEmpty ? " • ${alarm.notes}" : ""}',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 11.5,
+                                                fontSize: 10.5,
                                                 color: cs.onSurfaceVariant,
                                               ),
                                             ),
@@ -541,9 +548,10 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                         ),
                                       ),
                                       SizedBox(
-                                        height: 30,
+                                        height: 26,
+                                        width: 44,
                                         child: Transform.scale(
-                                          scale: 0.82,
+                                          scale: 0.74,
                                           child: Switch(
                                             value: alarm.isEnabled,
                                             activeColor: accent,
@@ -564,7 +572,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 5),
                                   Wrap(
                                     spacing: 6,
                                     runSpacing: 5,
@@ -680,15 +688,15 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                         ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 5),
                                   Divider(
                                     height: 1,
                                     color: cs.outlineVariant.withOpacity(0.45),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                   Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
+                                    spacing: 4,
+                                    runSpacing: 2,
                                     alignment: WrapAlignment.spaceBetween,
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,

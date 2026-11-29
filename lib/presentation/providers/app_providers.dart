@@ -71,3 +71,5 @@ final currentUserNameProvider = StateProvider<String>((ref) => 'Me');
 final currentUserPhoneProvider = StateProvider<String>((ref) => '');
 final skipVoiceConfirmationProvider = StateProvider<bool>((ref) => false);
 final offlineVoiceModeProvider = StateProvider<bool>((ref) => false);
+final micButtonOpacityProvider = StateProvider<double>((ref) => 0.68);
+final micButtonBlinkCountProvider = StateProvider<int>((ref) => 10);

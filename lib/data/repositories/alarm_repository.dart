@@ -1,11 +1,27 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
 import '../../domain/services/recurrence_calculator.dart';
 import '../local/app_database.dart';
 import '../platform/native_alarm_channel.dart';
 import '../remote/firestore_service.dart';
+
+class BackupRestoreResult {
+  final int restoredCount;
+  final String? defaultRingtoneUri;
+  final String? defaultRingtoneName;
+  final List<String> missingRingtones;
+
+  const BackupRestoreResult({
+    required this.restoredCount,
+    this.defaultRingtoneUri,
+    this.defaultRingtoneName,
+    this.missingRingtones = const [],
+  });
+}
 
 class AlarmRepository {
   final AppDatabase _db;
@@ -341,10 +357,21 @@ class AlarmRepository {
   }
 
   Future<int> importAlarmsBackupJson(String rawJson) async {
+    final res = await importAlarmsBackupDetailed(rawJson);
+    return res.restoredCount;
+  }
+
+  /// Imports alarms, buddies, groups, and default/custom ringtones from backup JSON.
+  /// Checks if custom ringtone files exist on this device; any missing custom ringtone
+  /// is reported in [BackupRestoreResult.missingRingtones] and safely falls back to
+  /// `'phone_notification'` (the phone's default notification tone).
+  Future<BackupRestoreResult> importAlarmsBackupDetailed(String rawJson) async {
     final decoded = jsonDecode(rawJson);
     List<dynamic> alarmsList;
     List<dynamic> buddiesList = const [];
     List<dynamic> groupsList = const [];
+    String? backupDefaultUri;
+    String? backupDefaultName;
 
     if (decoded is Map<String, dynamic> && decoded['alarms'] is List) {
       alarmsList = decoded['alarms'] as List<dynamic>;
@@ -354,10 +381,27 @@ class AlarmRepository {
       if (decoded['groups'] is List) {
         groupsList = decoded['groups'] as List<dynamic>;
       }
+      backupDefaultUri = decoded['defaultRingtoneUri'] as String?;
+      backupDefaultName = decoded['defaultRingtoneName'] as String?;
     } else if (decoded is List) {
       alarmsList = decoded;
     } else {
       throw const FormatException('Invalid backup file format');
+    }
+
+    final missingRingtones = <String>{};
+
+    String? resolvedDefaultUri = backupDefaultUri;
+    String? resolvedDefaultName = backupDefaultName;
+    if (backupDefaultUri != null && backupDefaultUri.startsWith('/')) {
+      if (!File(backupDefaultUri).existsSync()) {
+        final label = (backupDefaultName != null && backupDefaultName.isNotEmpty)
+            ? backupDefaultName
+            : p.basename(backupDefaultUri);
+        missingRingtones.add(label);
+        resolvedDefaultUri = 'phone_notification';
+        resolvedDefaultName = '';
+      }
     }
 
     for (final item in buddiesList) {
@@ -374,12 +418,22 @@ class AlarmRepository {
     int count = 0;
     for (final item in alarmsList) {
       if (item is Map<String, dynamic>) {
-        final alarm = Alarm.fromBackupMap(item);
+        var alarm = Alarm.fromBackupMap(item);
+        if (alarm.ringtoneUri.startsWith('/') &&
+            !File(alarm.ringtoneUri).existsSync()) {
+          missingRingtones.add(p.basename(alarm.ringtoneUri));
+          alarm = alarm.copyWith(ringtoneUri: 'phone_notification');
+        }
         await saveAlarm(alarm);
         count++;
       }
     }
-    return count;
+    return BackupRestoreResult(
+      restoredCount: count,
+      defaultRingtoneUri: resolvedDefaultUri,
+      defaultRingtoneName: resolvedDefaultName,
+      missingRingtones: missingRingtones.toList(),
+    );
   }
 
   Future<void> markOccurrenceDone(Alarm alarm) async {

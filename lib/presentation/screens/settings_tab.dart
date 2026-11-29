@@ -272,15 +272,65 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
       final file = File(result.files.single.path!);
       final rawJson = await file.readAsString();
       final repo = ref.read(alarmRepositoryProvider);
-      final restoredCount = await repo.importAlarmsBackupJson(rawJson);
+      final restoreRes = await repo.importAlarmsBackupDetailed(rawJson);
 
-      if (mounted) {
+      if (restoreRes.defaultRingtoneUri != null &&
+          restoreRes.defaultRingtoneUri!.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'default_ringtone_uri',
+          restoreRes.defaultRingtoneUri!,
+        );
+        await prefs.setString(
+          'default_ringtone_name',
+          restoreRes.defaultRingtoneName ?? '',
+        );
+        ref.read(defaultRingtoneUriProvider.notifier).state =
+            restoreRes.defaultRingtoneUri!;
+        ref.read(defaultRingtoneNameProvider.notifier).state =
+            restoreRes.defaultRingtoneName ?? '';
+      }
+
+      if (!mounted) return;
+      if (restoreRes.missingRingtones.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.tr(
+                      'Missing Custom Ringtones',
+                      'نغمات مخصصة غير موجودة',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              context.tr(
+                'Restored ${restoreRes.restoredCount} alarms, but these custom ringtone files were not found on this phone:\n\n• ${restoreRes.missingRingtones.join("\n• ")}\n\nThe phone\'s default notification tone will be played instead.',
+                'تم استعادة ${restoreRes.restoredCount} منبه بنجاح، ولكن لم يتم العثور على ملفات النغمات المخصصة التالية على هذا الهاتف:\n\n• ${restoreRes.missingRingtones.join("\n• ")}\n\nسيتم تشغيل النغمة الافتراضية لإشعارات الهاتف بدلاً منها.',
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(context.tr('OK', 'حسناً')),
+              ),
+            ],
+          ),
+        );
+      } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               context.tr(
-                'Successfully restored $restoredCount alarms!',
-                'تم استعادة $restoredCount منبه بنجاح!',
+                'Successfully restored ${restoreRes.restoredCount} alarms and ringtones!',
+                'تم استعادة ${restoreRes.restoredCount} منبه والنغمات بنجاح!',
               ),
             ),
           ),
@@ -312,6 +362,8 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final defaultRingtoneName = ref.watch(defaultRingtoneNameProvider);
     final skipVoiceConfirm = ref.watch(skipVoiceConfirmationProvider);
     final offlineVoiceMode = ref.watch(offlineVoiceModeProvider);
+    final micOpacity = ref.watch(micButtonOpacityProvider);
+    final micBlinkCount = ref.watch(micButtonBlinkCountProvider);
     final currentUid = ref.watch(currentUserIdProvider);
     final currentPhone = ref.watch(currentUserPhoneProvider);
     final currentName = ref.watch(currentUserNameProvider);
@@ -337,13 +389,19 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         ? (_offlineStatus.voskSizeBytes / (1024 * 1024)).toStringAsFixed(0)
         : '${_offlineStatus.voskApproxDownloadMb}';
 
-    final isCustomDefault =
-        defaultRingtoneUri != 'default' && defaultRingtoneUri.isNotEmpty;
-    final displayRingtoneName = isCustomDefault
-        ? (defaultRingtoneName.isNotEmpty
-            ? defaultRingtoneName
-            : p.basename(defaultRingtoneUri))
-        : context.tr('System Default Ringtone', 'نغمة النظام الافتراضية');
+    final isCustomDefault = defaultRingtoneUri != 'default' &&
+        defaultRingtoneUri != 'phone_notification' &&
+        defaultRingtoneUri.isNotEmpty;
+    final displayRingtoneName = defaultRingtoneUri == 'phone_notification'
+        ? context.tr(
+            'Phone Default Notification Tone',
+            'النغمة الافتراضية لإشعارات الهاتف',
+          )
+        : (isCustomDefault
+            ? (defaultRingtoneName.isNotEmpty
+                ? defaultRingtoneName
+                : p.basename(defaultRingtoneUri))
+            : context.tr('System Default Ringtone', 'نغمة النظام الافتراضية'));
 
     return Scaffold(
       appBar: AppBar(
@@ -422,173 +480,217 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.brightness_6),
-            title: Text(context.tr('Theme', 'المظهر')),
-            trailing: DropdownButton<ThemeMode>(
-              value: themeMode,
-              items: [
-                DropdownMenuItem(
-                  value: ThemeMode.system,
-                  child: Text(context.tr('System', 'النظام')),
-                ),
-                DropdownMenuItem(
-                  value: ThemeMode.light,
-                  child: Text(context.tr('Light', 'فاتح')),
-                ),
-                DropdownMenuItem(
-                  value: ThemeMode.dark,
-                  child: Text(context.tr('Dark', 'داكن')),
-                ),
-              ],
-              onChanged: (v) async {
-                if (v != null) {
-                  ref.read(themeModeProvider.notifier).state = v;
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setString('theme_mode', v.name);
-                }
-              },
-            ),
-          ),
-          // Color Theme Picker
+          // Appearance & Language Section (organized cleanly in one modern card)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Row(
               children: [
-                const Icon(Icons.palette_outlined, size: 20),
-                const SizedBox(width: 12),
+                Icon(
+                  Icons.palette_rounded,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  context.tr('App Color Theme', 'ثيم ألوان التطبيق'),
+                  context.tr('Appearance & Language', 'المظهر واللغة والألوان'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.bold,
                       ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: AppColorTheme.values.map((t) {
-                final palette = AppTheme.paletteOf(t);
-                final isSelected = colorTheme == t;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () async {
-                    ref.read(colorThemeProvider.notifier).state = t;
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('color_theme', t.name);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? palette.primaryLight.withOpacity(0.16)
-                          : Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isSelected
-                            ? palette.primaryLight
-                            : Theme.of(context)
-                                .colorScheme
-                                .outlineVariant
-                                .withOpacity(0.7),
-                        width: isSelected ? 2 : 1,
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.brightness_6),
+                  title: Text(context.tr('Theme Mode', 'المظهر / النظام')),
+                  trailing: DropdownButton<ThemeMode>(
+                    underline: const SizedBox.shrink(),
+                    value: themeMode,
+                    items: [
+                      DropdownMenuItem(
+                        value: ThemeMode.system,
+                        child: Text(context.tr('System', 'النظام')),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 20,
-                          height: 20,
+                      DropdownMenuItem(
+                        value: ThemeMode.light,
+                        child: Text(context.tr('Light', 'فاتح')),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.dark,
+                        child: Text(context.tr('Dark', 'داكن')),
+                      ),
+                    ],
+                    onChanged: (v) async {
+                      if (v != null) {
+                        ref.read(themeModeProvider.notifier).state = v;
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setString('theme_mode', v.name);
+                      }
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.language),
+                  title: Text(context.tr('Language', 'اللغة')),
+                  trailing: DropdownButton<String>(
+                    underline: const SizedBox.shrink(),
+                    value: locale?.languageCode ?? 'system',
+                    items: [
+                      DropdownMenuItem(
+                        value: 'system',
+                        child: Text(context.tr('System', 'النظام')),
+                      ),
+                      const DropdownMenuItem(value: 'en', child: Text('English')),
+                      const DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                    ],
+                    onChanged: (v) async {
+                      final prefs = await SharedPreferences.getInstance();
+                      if (v == 'system') {
+                        ref.read(localeProvider.notifier).state = null;
+                        await prefs.remove('locale_code');
+                      } else if (v != null) {
+                        ref.read(localeProvider.notifier).state = Locale(v);
+                        await prefs.setString('locale_code', v);
+                      }
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                // Color Theme Picker (Rich + Light/Pastel themes)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.color_lens_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(
+                        context.tr('App Color Theme', 'ثيم ألوان التطبيق'),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  child: Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: AppColorTheme.values.map((t) {
+                      final palette = AppTheme.paletteOf(t);
+                      final isSelected = colorTheme == t;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () async {
+                          ref.read(colorThemeProvider.notifier).state = t;
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString('color_theme', t.name);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: palette.primaryLight,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: palette.primaryLight.withOpacity(0.4),
-                                blurRadius: 4,
+                            color: isSelected
+                                ? palette.primaryLight.withOpacity(0.16)
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                    .withOpacity(0.35),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: isSelected
+                                  ? palette.primaryLight
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant
+                                      .withOpacity(0.6),
+                              width: isSelected ? 1.8 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: palette.primaryLight,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: palette.primaryLight.withOpacity(0.4),
+                                      blurRadius: 4,
+                                    ),
+                                  ],
+                                ),
+                                child: isSelected
+                                    ? const Icon(
+                                        Icons.check,
+                                        size: 12,
+                                        color: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                context.tr(palette.nameEn, palette.nameAr),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: isSelected ? palette.primaryLight : null,
+                                ),
                               ),
                             ],
                           ),
-                          child: isSelected
-                              ? const Icon(
-                                  Icons.check,
-                                  size: 13,
-                                  color: Colors.white,
-                                )
-                              : null,
                         ),
-                        const SizedBox(width: 7),
-                        Text(
-                          context.tr(palette.nameEn, palette.nameAr),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                            color: isSelected ? palette.primaryLight : null,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    }).toList(),
                   ),
-                );
-              }).toList(),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.language),
-            title: Text(context.tr('Language', 'اللغة')),
-            trailing: DropdownButton<String>(
-              value: locale?.languageCode ?? 'system',
-              items: [
-                DropdownMenuItem(
-                  value: 'system',
-                  child: Text(context.tr('System', 'النظام')),
                 ),
-                const DropdownMenuItem(value: 'en', child: Text('English')),
-                const DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.schedule),
+                  title: Text(context.tr('24-Hour Time Format', 'نظام 24 ساعة')),
+                  value: use24h,
+                  onChanged: (v) async {
+                    ref.read(use24HourFormatProvider.notifier).state = v;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('use_24h_format', v);
+                  },
+                ),
               ],
-              onChanged: (v) async {
-                final prefs = await SharedPreferences.getInstance();
-                if (v == 'system') {
-                  ref.read(localeProvider.notifier).state = null;
-                  await prefs.remove('locale_code');
-                } else if (v != null) {
-                  ref.read(localeProvider.notifier).state = Locale(v);
-                  await prefs.setString('locale_code', v);
-                }
-              },
             ),
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.schedule),
-            title: Text(context.tr('24-Hour Time Format', 'نظام 24 ساعة')),
-            value: use24h,
-            onChanged: (v) async {
-              ref.read(use24HourFormatProvider.notifier).state = v;
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('use_24h_format', v);
-            },
-          ),
-          const Divider(),
 
-          // Voice Assistant Settings
+          // Voice Assistant & Red Mic Button Settings
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              context.tr('Voice Assistant', 'المساعد الصوتي'),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Icon(Icons.mic_rounded, size: 18, color: Color(0xFFDC2626)),
+                const SizedBox(width: 8),
+                Text(
+                  context.tr(
+                    'Voice Assistant & Mic Button',
+                    'المساعد الصوتي وزر المايك الدائري',
                   ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
             ),
           ),
           Card(
@@ -614,6 +716,87 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ref.read(skipVoiceConfirmationProvider.notifier).state = v;
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('skip_voice_confirmation', v);
+                  },
+                ),
+                const Divider(height: 1),
+                // Mic Button Opacity Control
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.opacity_rounded, size: 20, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Mic Button Opacity',
+                            'شفافية زر المايك الدائري',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        ),
+                      ),
+                      Text(
+                        '${(micOpacity * 100).round()}%',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Slider(
+                  value: micOpacity.clamp(0.25, 1.0),
+                  min: 0.25,
+                  max: 1.0,
+                  divisions: 15,
+                  activeColor: const Color(0xFFDC2626),
+                  onChanged: (val) async {
+                    ref.read(micButtonOpacityProvider.notifier).state = val;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setDouble('mic_button_opacity', val);
+                  },
+                ),
+                const Divider(height: 1),
+                // Mic Button Blink Count Control
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.flare_rounded, size: 20, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Mic Button Blink Count',
+                            'عدد مرات وميض زر المايك عند الفتح',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        ),
+                      ),
+                      Text(
+                        micBlinkCount == 0
+                            ? context.tr('Off', 'بدون وميض')
+                            : context.tr('$micBlinkCount×', '$micBlinkCount مرة'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Slider(
+                  value: micBlinkCount.toDouble().clamp(0, 20),
+                  min: 0,
+                  max: 20,
+                  divisions: 20,
+                  activeColor: const Color(0xFFDC2626),
+                  onChanged: (val) async {
+                    final count = val.round();
+                    ref.read(micButtonBlinkCountProvider.notifier).state = count;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setInt('mic_button_blink_count', count);
                   },
                 ),
                 const Divider(height: 1),
@@ -1132,121 +1315,148 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
               ],
             ),
           ),
-          const Divider(),
-
-          // Help & Features Guide
+          // Permissions, Reliability & Help Section
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.shield_rounded,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  context.tr(
+                    'Permissions, Reliability & Help',
+                    'الصلاحيات والاعتمادية والمساعدة',
+                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+          ),
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: ListTile(
-              leading: Icon(
-                Icons.help_center_rounded,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: Text(
-                context.tr(
-                  'Help & Features Guide',
-                  'المساعدة ودليل مميزات البرنامج',
-                ),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                context.tr(
-                  'Full explanation of all U3m Alarm features and tips',
-                  'شرح كامل لجميع مميزات التطبيق وكيفية استخدامها',
-                ),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HelpScreen()),
-                );
-              },
-            ),
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.fullscreen_rounded),
-            title: Text(
-              context.tr(
-                'Full-Screen Lock-Screen Alerts',
-                'إذن إظهار شاشة المنبّه فوق القفل',
-              ),
-            ),
-            subtitle: Text(
-              context.tr(
-                'Required on Android 14/15 so alarms open full-screen instead of a small banner',
-                'مطلوب على أندرويد 14/15 لفتح شاشة المنبّه الكاملة بدلاً من إشعار صغير',
-              ),
-            ),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => native.openFullScreenIntentSettings(),
-          ),
-          ListTile(
-            leading: const Icon(Icons.layers_rounded),
-            title: Text(
-              context.tr(
-                'Appear on Top (Overlay Permission)',
-                'الظهور فوق التطبيقات الأخرى',
-              ),
-            ),
-            subtitle: Text(
-              context.tr(
-                'Ensures full-screen ringing opens reliably on Samsung/Xiaomi/Oppo',
-                'يضمن فتح شاشة المنبّه الكاملة دائماً على سامسونج وشاومي وأوبو',
-              ),
-            ),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => native.openOverlaySettings(),
-          ),
-          ListTile(
-            leading: const Icon(Icons.battery_saver),
-            title: Text(
-              context.tr(
-                'Battery & OEM Autostart Help',
-                'مساعدة البطارية والتشغيل التلقائي',
-              ),
-            ),
-            subtitle: Text(
-              context.tr(
-                'Xiaomi, Oppo, Samsung & Huawei reliability guide',
-                'دليل الاعتمادية لأجهزة شاومي وأوبو وسامسونج وهواوي',
-              ),
-            ),
-            onTap: () => showDialog(
-              context: context,
-              builder: (_) => AlertDialog(
-                title: Text(
-                  context.tr(
-                    'OEM Battery & Autostart Guide',
-                    'دليل البطارية والتشغيل التلقائي',
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.help_center_rounded,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
-                content: SingleChildScrollView(
-                  child: Text(
-                    context.isAr
-                        ? '• شاومي (MIUI/HyperOS): فعّل التشغيل التلقائي واضبط توفير البطارية على "بدون قيود".\n• سامسونج: أضف منبه U3m إلى "التطبيقات التي لا تنام أبداً" في العناية بالجهاز.\n• أوبو/ريلمي: اسمح بالنشاط في الخلفية والتشغيل التلقائي من معلومات التطبيق.\n• هواوي: عطّل "الإدارة التلقائية" في تشغيل التطبيقات وفعّل التشغيل التلقائي والعمل في الخلفية.'
-                        : '• Xiaomi (MIUI/HyperOS): Enable Autostart + set Battery Saver to "No restrictions".\n'
-                            '• Samsung: Add U3m Alarm to "Never sleeping apps" in Device Care.\n'
-                            '• Oppo/Realme: Allow Background Activity & Auto-launch in App Info.\n'
-                            '• Huawei: Disable "Manage automatically" in App Launch and enable Auto-launch + Run in background.',
+                  title: Text(
+                    context.tr(
+                      'Help & Features Guide',
+                      'المساعدة ودليل مميزات البرنامج',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => native.requestIgnoreBatteryOptimizations(),
-                    child: Text(
-                      context.tr(
-                        'Disable Battery Optimization',
-                        'تعطيل تحسين البطارية',
-                      ),
+                  subtitle: Text(
+                    context.tr(
+                      'Full explanation of all U3m Alarm features and tips',
+                      'شرح كامل لجميع مميزات التطبيق وكيفية استخدامها',
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(context.tr('Close', 'إغلاق')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const HelpScreen()),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.fullscreen_rounded),
+                  title: Text(
+                    context.tr(
+                      'Full-Screen Lock-Screen Alerts',
+                      'إذن إظهار شاشة المنبّه فوق القفل',
+                    ),
                   ),
-                ],
-              ),
+                  subtitle: Text(
+                    context.tr(
+                      'Required on Android 14/15 so alarms open full-screen instead of a small banner',
+                      'مطلوب على أندرويد 14/15 لفتح شاشة المنبّه الكاملة بدلاً من إشعار صغير',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => native.openFullScreenIntentSettings(),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.layers_rounded),
+                  title: Text(
+                    context.tr(
+                      'Appear on Top (Overlay Permission)',
+                      'الظهور فوق التطبيقات الأخرى',
+                    ),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'Ensures full-screen ringing opens reliably on Samsung/Xiaomi/Oppo',
+                      'يضمن فتح شاشة المنبّه الكاملة دائماً على سامسونج وشاومي وأوبو',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => native.openOverlaySettings(),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.battery_saver),
+                  title: Text(
+                    context.tr(
+                      'Battery & OEM Autostart Help',
+                      'مساعدة البطارية والتشغيل التلقائي',
+                    ),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'Xiaomi, Oppo, Samsung & Huawei reliability guide',
+                      'دليل الاعتمادية لأجهزة شاومي وأوبو وسامسونج وهواوي',
+                    ),
+                  ),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => AlertDialog(
+                      title: Text(
+                        context.tr(
+                          'OEM Battery & Autostart Guide',
+                          'دليل البطارية والتشغيل التلقائي',
+                        ),
+                      ),
+                      content: SingleChildScrollView(
+                        child: Text(
+                          context.isAr
+                              ? '• شاومي (MIUI/HyperOS): فعّل التشغيل التلقائي واضبط توفير البطارية على "بدون قيود".\n• سامسونج: أضف منبه U3m إلى "التطبيقات التي لا تنام أبداً" في العناية بالجهاز.\n• أوبو/ريلمي: اسمح بالنشاط في الخلفية والتشغيل التلقائي من معلومات التطبيق.\n• هواوي: عطّل "الإدارة التلقائية" في تشغيل التطبيقات وفعّل التشغيل التلقائي والعمل في الخلفية.'
+                              : '• Xiaomi (MIUI/HyperOS): Enable Autostart + set Battery Saver to "No restrictions".\n'
+                                  '• Samsung: Add U3m Alarm to "Never sleeping apps" in Device Care.\n'
+                                  '• Oppo/Realme: Allow Background Activity & Auto-launch in App Info.\n'
+                                  '• Huawei: Disable "Manage automatically" in App Launch and enable Auto-launch + Run in background.',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () =>
+                              native.requestIgnoreBatteryOptimizations(),
+                          child: Text(
+                            context.tr(
+                              'Disable Battery Optimization',
+                              'تعطيل تحسين البطارية',
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(context.tr('Close', 'إغلاق')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const Divider(),
