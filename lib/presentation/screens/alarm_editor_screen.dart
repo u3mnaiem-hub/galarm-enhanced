@@ -228,7 +228,27 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     );
 
     await ref.read(alarmRepositoryProvider).saveAlarm(alarm);
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) {
+      if (alarm.type != AlarmType.personal) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              alarm.type == AlarmType.buddy
+                  ? context.tr(
+                      'Buddy alarm sent! Make sure your buddy has the latest app update.',
+                      'تم إرسال منبّه الصديق ✓ (تأكد أن الصديق يستخدم آخر إصدار من التطبيق)',
+                    )
+                  : context.tr(
+                      'Group alarm sent to all members!',
+                      'تم إرسال منبّه المجموعة لجميع الأعضاء ✓',
+                    ),
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _addParticipantManually() async {

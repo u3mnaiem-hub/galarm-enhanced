@@ -32,6 +32,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   StreamSubscription<List<Alarm>>? _sharedByPhoneSub;
   StreamSubscription<List<Map<String, dynamic>>>? _statusEventsSub;
   StreamSubscription<List<Map<String, dynamic>>>? _ownedStatusEventsSub;
+  final Set<String> _alertedStatusEventIds = <String>{};
 
   // Red mic button configurable blinking animation on app start
   late final AnimationController _micBlinkCtrl;
@@ -177,6 +178,30 @@ class _HomeShellState extends ConsumerState<HomeShell>
             isRead: const Value(false),
           ),
         );
+
+        // Fire a prominent heads-up Android notification + in-app banner for recent buddy reactions
+        final ageMs = DateTime.now().toUtc().millisecondsSinceEpoch - atMillis;
+        if (!_alertedStatusEventIds.contains(id) && ageMs.abs() < 10 * 60 * 1000) {
+          _alertedStatusEventIds.add(id);
+          await ref.read(nativeAlarmChannelProvider).showStatusNotification(
+                title: title,
+                body: body,
+                id: id.hashCode,
+              );
+          if (mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text('$title\n$body'),
+                backgroundColor: status == 'missed'
+                    ? const Color(0xFFDC2626)
+                    : (status == 'snoozed'
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFF059669)),
+                duration: const Duration(seconds: 5),
+              ),
+            );
+          }
+        }
       }
     }
 

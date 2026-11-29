@@ -708,11 +708,20 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                           ],
                                         ),
                                       ),
+                                      _ActionChipButton(
+                                        icon: Icons.check_circle_outline,
+                                        label: context.tr('Done', 'تم'),
+                                        color: const Color(0xFF059669),
+                                        bold: true,
+                                        onTap: () => ref
+                                            .read(alarmRepositoryProvider)
+                                            .markOccurrenceDone(alarm),
+                                      ),
                                       SizedBox(
-                                        height: 26,
-                                        width: 44,
+                                        height: 24,
+                                        width: 42,
                                         child: Transform.scale(
-                                          scale: 0.74,
+                                          scale: 0.72,
                                           child: Switch(
                                             value: alarm.isEnabled,
                                             activeColor: accent,
@@ -733,13 +742,11 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 5),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 5,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
+                                  const SizedBox(height: 3),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -1015,16 +1022,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             }
                                           },
                                         ),
-                                      _ActionChipButton(
-                                        icon: Icons.check_circle_outline,
-                                        label: context.tr('Done', 'تم'),
-                                        color: const Color(0xFF059669),
-                                        bold: true,
-                                        onTap: () => ref
-                                            .read(alarmRepositoryProvider)
-                                            .markOccurrenceDone(alarm),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),

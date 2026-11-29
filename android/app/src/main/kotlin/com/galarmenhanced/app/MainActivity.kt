@@ -3,8 +3,10 @@ package com.galarmenhanced.app
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import androidx.core.app.NotificationCompat
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -283,6 +285,14 @@ class MainActivity : FlutterActivity() {
                         pendingOpenVoiceFromWidget = false
                         result.success(flag)
                     }
+                    "showStatusNotification" -> {
+                        val title = call.argument<String>("title") ?: "U3m Alarm"
+                        val body = call.argument<String>("body") ?: ""
+                        val notifId = (call.argument<Number>("id"))?.toInt()
+                            ?: (System.currentTimeMillis() % 100000).toInt()
+                        showStatusNotification(title, body, notifId)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -358,6 +368,43 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             false
         }
+    }
+
+    private fun showStatusNotification(title: String, body: String, notifId: Int) {
+        try {
+            val channelId = "u3m_buddy_status_channel"
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    channelId,
+                    "Buddy & Group Reactions",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Instant heads-up alerts when a buddy stops, snoozes, or misses an alarm"
+                    enableVibration(true)
+                }
+                nm.createNotificationChannel(ch)
+            }
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val pi = PendingIntent.getActivity(
+                this,
+                notifId,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notif = NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build()
+            nm.notify(notifId, notif)
+        } catch (_: Throwable) {}
     }
 
     override fun onDestroy() {

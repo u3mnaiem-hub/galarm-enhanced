@@ -59,6 +59,20 @@ class NativeAlarmChannel {
     }
   }
 
+  Future<void> showStatusNotification({
+    required String title,
+    required String body,
+    int? id,
+  }) async {
+    try {
+      await _channel.invokeMethod('showStatusNotification', {
+        'title': title,
+        'body': body,
+        if (id != null) 'id': id,
+      });
+    } catch (_) {}
+  }
+
   Future<List<Map<String, dynamic>>> consumeHistoryEvents() async {
     try {
       final raw = await _channel.invokeMethod<String>('consumeHistoryEvents');
