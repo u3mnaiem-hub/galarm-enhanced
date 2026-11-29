@@ -91,3 +91,21 @@ jobs:
         with:
           name: U3m Alarm
           path: build/app/outputs/flutter-apk/U3m Alarm.apk
+
+      - name: Send APK to Telegram
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram secrets not configured yet — skipping."
+            exit 0
+          fi
+          APK_PATH="build/app/outputs/flutter-apk/U3m Alarm.apk"
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          CAPTION="U3m Alarm v${VERSION} — جاهز للتثبيت"
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@${APK_PATH}" \
+            -F "caption=${CAPTION}" || true
