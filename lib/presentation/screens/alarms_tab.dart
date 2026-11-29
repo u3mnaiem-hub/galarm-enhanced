@@ -186,7 +186,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 88,
-        titleSpacing: 12,
+        automaticallyImplyLeading: false,
+        titleSpacing: 8,
         title: Row(
           children: [
             Container(
@@ -222,48 +223,51 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
               ),
             ),
             Expanded(
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.white.withOpacity(0.20),
-                        Colors.white.withOpacity(0.07),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
                     ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFFDE047).withOpacity(0.80),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.45),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withOpacity(0.20),
+                          Colors.white.withOpacity(0.07),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
                       ),
-                    ],
-                  ),
-                  child: const Text(
-                    'منبه U3M',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black54,
-                          blurRadius: 4,
-                          offset: Offset(0, 2),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFFFDE047).withOpacity(0.80),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.45),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
                         ),
                       ],
+                    ),
+                    child: const Text(
+                      'منبه U3M',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        shadows: [
+                          Shadow(
+                            color: Colors.black54,
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -907,7 +911,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       if (isMissed)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
+                                            horizontal: 6,
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
@@ -924,33 +928,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             ),
                                           ),
                                         ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Divider(
-                                    height: 1,
-                                    color: cs.outlineVariant.withOpacity(0.45),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 4,
-                                    runSpacing: 2,
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      _ActionChipButton(
-                                        icon: Icons.edit_outlined,
-                                        label: context.tr('Edit', 'تعديل'),
-                                        color: cs.primary,
-                                        onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) => AlarmEditorScreen(
-                                              existing: alarm,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                      // Action chips raised directly into the compact row (Edit removed; tap card to edit)
                                       _ActionChipButton(
                                         icon: Icons.delete_outline,
                                         label: context.tr('Delete', 'حذف'),
@@ -1148,16 +1126,16 @@ class _ActionChipButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: 13.5, color: color),
+            const SizedBox(width: 3),
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
                 color: color,
               ),
