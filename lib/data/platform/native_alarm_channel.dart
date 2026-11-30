@@ -124,6 +124,14 @@ class NativeAlarmChannel {
     await _channel.invokeMethod('stopRinging');
   }
 
+  Future<bool> testAdhanTakbir() async {
+    try {
+      return await _channel.invokeMethod<bool>('testAdhanTakbir') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> startSharedAlarmSync({
     required String projectId,
     required String uid,

@@ -153,6 +153,33 @@ class MainActivity : FlutterActivity() {
                         stopService(Intent(this, AlarmRingingService::class.java))
                         result.success(true)
                     }
+                    "testAdhanTakbir" -> {
+                        try {
+                            val testPayload = JSONObject().apply {
+                                put("alarmId", "test_adhan_takbir")
+                                put("title", "تجربة تكبيرة الأذان")
+                                put("notes", "اللهُ أكبرُ، اللهُ أكبر")
+                                put("ringtoneUri", "adhan_takbir")
+                                put("volume", 1.0)
+                                put("gradualVolume", false)
+                                put("vibrate", true)
+                                put("ringOnVibrateSilent", true)
+                                put("ringDurationSeconds", 0)
+                                put("snoozeDurationMinutes", 5)
+                            }
+                            val serviceIntent = Intent(this, AlarmRingingService::class.java).apply {
+                                putExtra("payload", testPayload.toString())
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(serviceIntent)
+                            } else {
+                                startService(serviceIntent)
+                            }
+                            result.success(true)
+                        } catch (_: Throwable) {
+                            result.success(false)
+                        }
+                    }
                     "consumeHistoryEvents" -> {
                         result.success(AlarmRepeatHelper.consumeHistoryEvents(this))
                     }

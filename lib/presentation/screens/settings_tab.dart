@@ -72,7 +72,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     });
   }
 
-  Future<void> _applyPrayerAlerts() async {
+  Future<void> _applyPrayerAlerts({bool showSnack = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_city_id', _prayerCityId);
     await prefs.setInt('prayer_offset_min', _prayerOffsetMinutes);
@@ -120,13 +120,13 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         snoozeConfig: SnoozeConfig(
           snoozeDurationMinutes: 5,
           maxSnoozeCount: 1,
-          ringDurationSeconds: _prayerTakbirOnly ? 12 : 0,
+          ringDurationSeconds: 0,
           categoryTag: 'worship',
         ),
         ringtoneUri: _prayerTakbirOnly
             ? 'adhan_takbir'
             : ref.read(defaultRingtoneUriProvider),
-        volume: 0.9,
+        volume: 1.0,
         gradualVolume: false,
         vibrate: true,
         ringOnVibrateSilent: true,
@@ -139,7 +139,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
       scheduled++;
     }
 
-    if (mounted) {
+    if (showSnack && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -700,7 +700,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             )
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setState(() => _prayerCityId = v);
+                          if (v != null) {
+                            setState(() => _prayerCityId = v);
+                            _applyPrayerAlerts(showSnack: false);
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -737,6 +740,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                         divisions: 30,
                         onChanged: (v) =>
                             setState(() => _prayerOffsetMinutes = v.round()),
+                        onChangeEnd: (_) => _applyPrayerAlerts(showSnack: false),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -756,7 +760,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                           style: const TextStyle(fontSize: 11.5),
                         ),
                         value: _prayerTakbirOnly,
-                        onChanged: (v) => setState(() => _prayerTakbirOnly = v),
+                        onChanged: (v) {
+                          setState(() => _prayerTakbirOnly = v);
+                          _applyPrayerAlerts(showSnack: false);
+                        },
                       ),
                       const Divider(height: 12),
                       Text(
@@ -785,18 +792,39 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                           ),
                           subtitle: Text(timeFmt.format(todayPrayerTimes[p]!)),
                           value: _enabledPrayers[p] ?? true,
-                          onChanged: (v) => setState(() => _enabledPrayers[p] = v),
+                          onChanged: (v) {
+                            setState(() => _enabledPrayers[p] = v);
+                            _applyPrayerAlerts(showSnack: false);
+                          },
                         ),
                       const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _applyPrayerAlerts,
-                        icon: const Icon(Icons.check_circle_outline_rounded),
-                        label: Text(
-                          context.tr(
-                            'Apply & Schedule Prayer Alerts',
-                            'تطبيق وتحديث تنبيهات الصلاة الآن',
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => _applyPrayerAlerts(showSnack: true),
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                              label: Text(
+                                context.tr(
+                                  'Apply & Schedule',
+                                  'تطبيق وجدولة الآن',
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await ref
+                                  .read(nativeAlarmChannelProvider)
+                                  .testAdhanTakbir();
+                            },
+                            icon: const Icon(Icons.volume_up_rounded, size: 18),
+                            label: Text(
+                              context.tr('Test Sound', 'تجربة الأذان'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
