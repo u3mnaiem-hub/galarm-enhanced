@@ -47,42 +47,74 @@ object PrayerTimesHelper {
 
         val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val cityId = flutterPrefs.getString("flutter.prayer_city_id", "cairo") ?: "cairo"
-        // Flutter SharedPreferences stores ints as Long in Android SharedPreferences
-        val offsetMin = try {
-            flutterPrefs.getLong("flutter.prayer_offset_min", 0L).toInt()
+        val useOnline = try {
+            flutterPrefs.getBoolean("flutter.prayer_auto_online", true)
         } catch (_: Throwable) {
-            try {
-                flutterPrefs.getInt("flutter.prayer_offset_min", 0)
+            true
+        }
+
+        fun readIntPref(key: String, fallback: Int): Int {
+            return try {
+                flutterPrefs.getLong(key, fallback.toLong()).toInt()
             } catch (_: Throwable) {
-                0
+                try {
+                    flutterPrefs.getInt(key, fallback)
+                } catch (_: Throwable) {
+                    fallback
+                }
             }
         }
+
+        val legacyOffset = readIntPref("flutter.prayer_offset_min", 0)
+        val offsetMin = readIntPref("flutter.prayer_offset_$prayerKey", legacyOffset)
 
         val coords = cities[cityId] ?: cities["cairo"]!!
         val nowMs = System.currentTimeMillis()
         // Require at least 90 seconds in the future so we always advance to tomorrow after today's prayer fires
         val thresholdMs = nowMs + 90_000L
 
+        fun resolveForCal(c: Calendar): Long {
+            val y = c.get(Calendar.YEAR)
+            val mo = c.get(Calendar.MONTH) + 1
+            val d = c.get(Calendar.DAY_OF_MONTH)
+            if (useOnline) {
+                val dk = String.format("%04d-%02d-%02d", y, mo, d)
+                val cached = flutterPrefs.getString("flutter.prayer_online_${dk}_${cityId}_$prayerKey", null)
+                if (cached != null && cached.contains(":")) {
+                    val parts = cached.split(":")
+                    val hh = parts.getOrNull(0)?.toIntOrNull()
+                    val mm = parts.getOrNull(1)?.toIntOrNull()
+                    if (hh != null && mm != null) {
+                        val out = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, y)
+                            set(Calendar.MONTH, mo - 1)
+                            set(Calendar.DAY_OF_MONTH, d)
+                            set(Calendar.HOUR_OF_DAY, hh)
+                            set(Calendar.MINUTE, mm)
+                            set(Calendar.SECOND, 0)
+                            set(Calendar.MILLISECOND, 0)
+                            add(Calendar.MINUTE, offsetMin)
+                        }
+                        return out.timeInMillis
+                    }
+                }
+            }
+            return computePrayerMillisForDate(
+                year = y,
+                month = mo,
+                day = d,
+                prayerKey = prayerKey,
+                coords = coords,
+                manualOffsetMinutes = offsetMin
+            )
+        }
+
         val cal = Calendar.getInstance()
-        val todayMs = computePrayerMillisForDate(
-            year = cal.get(Calendar.YEAR),
-            month = cal.get(Calendar.MONTH) + 1,
-            day = cal.get(Calendar.DAY_OF_MONTH),
-            prayerKey = prayerKey,
-            coords = coords,
-            manualOffsetMinutes = offsetMin
-        )
+        val todayMs = resolveForCal(cal)
         if (todayMs > thresholdMs) return todayMs
 
         cal.add(Calendar.DAY_OF_YEAR, 1)
-        return computePrayerMillisForDate(
-            year = cal.get(Calendar.YEAR),
-            month = cal.get(Calendar.MONTH) + 1,
-            day = cal.get(Calendar.DAY_OF_MONTH),
-            prayerKey = prayerKey,
-            coords = coords,
-            manualOffsetMinutes = offsetMin
-        )
+        return resolveForCal(cal)
     }
 
     private fun computePrayerMillisForDate(

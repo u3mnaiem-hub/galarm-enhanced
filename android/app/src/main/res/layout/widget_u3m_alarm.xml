@@ -102,7 +102,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Masrofy Emerald Rounded-Square Mic -->
+            <!-- Masrofy Blue Rounded-Square Mic (No Border, White Mic) -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -119,14 +119,14 @@
                     android:padding="9dp"
                     android:scaleType="centerInside"
                     android:src="@android:drawable/ic_btn_speak_now"
-                    android:tint="#FACC15" />
+                    android:tint="#FFFFFF" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="مصروفي"
-                    android:textColor="#FDE047"
+                    android:textColor="#DBEAFE"
                     android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>

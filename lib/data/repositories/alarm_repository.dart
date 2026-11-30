@@ -825,7 +825,18 @@ class AlarmRepository {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cityId = prefs.getString('prayer_city_id') ?? 'cairo';
-      final offsetMin = prefs.getInt('prayer_offset_min') ?? 0;
+      final legacyOffset = prefs.getInt('prayer_offset_min') ?? 0;
+      final useOnline = prefs.getBool('prayer_auto_online') ?? true;
+      final perPrayerOffsets = <PrayerName, int>{
+        for (final p in const [
+          PrayerName.fajr,
+          PrayerName.dhuhr,
+          PrayerName.asr,
+          PrayerName.maghrib,
+          PrayerName.isha,
+        ])
+          p: prefs.getInt('prayer_offset_${p.name}') ?? legacyOffset,
+      };
       final savedSound = prefs.getString('prayer_adhan_sound') ?? 'adhan_1';
       final soundKey = const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
               .contains(savedSound)
@@ -835,15 +846,17 @@ class AlarmRepository {
 
       final city = PrayerTimesCalculator.cityById(cityId);
       final nowLocal = DateTime.now();
-      final todayTimes = PrayerTimesCalculator.computeForDate(
+      final todayTimes = await PrayerTimesCalculator.getBestTimesForDate(
         nowLocal,
         city: city,
-        manualOffsetMinutes: offsetMin,
+        perPrayerOffsets: perPrayerOffsets,
+        useOnline: useOnline,
       );
-      final tomorrowTimes = PrayerTimesCalculator.computeForDate(
+      final tomorrowTimes = await PrayerTimesCalculator.getBestTimesForDate(
         nowLocal.add(const Duration(days: 1)),
         city: city,
-        manualOffsetMinutes: offsetMin,
+        perPrayerOffsets: perPrayerOffsets,
+        useOnline: useOnline,
       );
 
       for (final p in const [

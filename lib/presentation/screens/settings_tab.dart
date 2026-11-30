@@ -40,9 +40,18 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   int _voskProgress = 0;
   String? _offlineProgressMsg;
 
-  // Prayer alerts & Adhan sound state (Egypt regions + 4 bundled Adhan sounds + per-prayer toggles)
+  // Prayer alerts & Adhan sound state (Egypt regions + online sync + per-prayer offsets + 4 Adhan sounds)
   String _prayerCityId = 'cairo';
-  int _prayerOffsetMinutes = 0;
+  bool _prayerAutoOnline = true;
+  bool _isSyncingPrayerOnline = false;
+  Map<PrayerName, DateTime>? _todayOnlinePrayerTimes;
+  final Map<PrayerName, int> _prayerOffsets = {
+    PrayerName.fajr: 0,
+    PrayerName.dhuhr: 0,
+    PrayerName.asr: 0,
+    PrayerName.maghrib: 0,
+    PrayerName.isha: 0,
+  };
   String _selectedAdhanSound = 'adhan_1';
   bool _prayerMuteWhenSilent = true;
   String? _previewingAdhanKey;
@@ -71,9 +80,29 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     final savedSound = prefs.getString('prayer_adhan_sound') ?? 'adhan_1';
+    final legacyOffset = prefs.getInt('prayer_offset_min') ?? 0;
+    final cityId = prefs.getString('prayer_city_id') ?? 'cairo';
+    final autoOnline = prefs.getBool('prayer_auto_online') ?? true;
+    final loadedOffsets = <PrayerName, int>{
+      for (final p in _prayerOffsets.keys)
+        p: prefs.getInt('prayer_offset_${p.name}') ?? legacyOffset,
+    };
+    final city = PrayerTimesCalculator.cityById(cityId);
+    final cachedOnline = autoOnline
+        ? PrayerTimesCalculator.loadCachedOnlineTimesForDate(
+            prefs,
+            DateTime.now(),
+            city: city,
+            perPrayerOffsets: loadedOffsets,
+          )
+        : null;
     setState(() {
-      _prayerCityId = prefs.getString('prayer_city_id') ?? 'cairo';
-      _prayerOffsetMinutes = prefs.getInt('prayer_offset_min') ?? 0;
+      _prayerCityId = cityId;
+      _prayerAutoOnline = autoOnline;
+      _prayerOffsets
+        ..clear()
+        ..addAll(loadedOffsets);
+      _todayOnlinePrayerTimes = cachedOnline;
       _prayerMuteWhenSilent = prefs.getBool('prayer_mute_when_silent') ?? true;
       _selectedAdhanSound = const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
               .contains(savedSound)
@@ -83,6 +112,62 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         _enabledPrayers[p] = prefs.getBool('prayer_enabled_${p.name}') ?? true;
       }
     });
+    if (autoOnline && cachedOnline == null) {
+      unawaited(_syncPrayerTimesOnline(showSnack: false));
+    }
+  }
+
+  Future<void> _syncPrayerTimesOnline({bool showSnack = true}) async {
+    if (_isSyncingPrayerOnline) return;
+    if (mounted) setState(() => _isSyncingPrayerOnline = true);
+    try {
+      final city = PrayerTimesCalculator.cityById(_prayerCityId);
+      final now = DateTime.now();
+      final today = await PrayerTimesCalculator.fetchOnlineTimesForDate(
+        now,
+        city: city,
+        perPrayerOffsets: _prayerOffsets,
+      );
+      await PrayerTimesCalculator.fetchOnlineTimesForDate(
+        now.add(const Duration(days: 1)),
+        city: city,
+        perPrayerOffsets: _prayerOffsets,
+      );
+      if (mounted) {
+        setState(() {
+          _todayOnlinePrayerTimes = today;
+          _isSyncingPrayerOnline = false;
+        });
+      }
+      if (today != null) {
+        await _applyPrayerAlerts(showSnack: false);
+        if (showSnack && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  'Synced official online prayer times for ${city.nameEn} ✓',
+                  'تم تحديث مواقيت الصلاة الرسمية من الإنترنت لمنطقة ${city.nameAr} ✓',
+                ),
+              ),
+            ),
+          );
+        }
+      } else if (showSnack && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'No internet connection — using offline astronomical times',
+                'لا يوجد اتصال بالإنترنت — تم استخدام الحساب الفلكي المحلي',
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isSyncingPrayerOnline = false);
+    }
   }
 
   Future<void> _togglePreviewAdhan(String soundKey) async {
@@ -101,7 +186,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   Future<void> _applyPrayerAlerts({bool showSnack = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_city_id', _prayerCityId);
-    await prefs.setInt('prayer_offset_min', _prayerOffsetMinutes);
+    await prefs.setBool('prayer_auto_online', _prayerAutoOnline);
+    for (final entry in _prayerOffsets.entries) {
+      await prefs.setInt('prayer_offset_${entry.key.name}', entry.value);
+    }
     await prefs.setString('prayer_adhan_sound', _selectedAdhanSound);
     await prefs.setBool('prayer_mute_when_silent', _prayerMuteWhenSilent);
     for (final entry in _enabledPrayers.entries) {
@@ -112,16 +200,29 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final uid = ref.read(currentUserIdProvider);
     final city = PrayerTimesCalculator.cityById(_prayerCityId);
     final nowLocal = DateTime.now();
-    final todayTimes = PrayerTimesCalculator.computeForDate(
+    final todayTimes = await PrayerTimesCalculator.getBestTimesForDate(
       nowLocal,
       city: city,
-      manualOffsetMinutes: _prayerOffsetMinutes,
+      perPrayerOffsets: _prayerOffsets,
+      useOnline: _prayerAutoOnline,
     );
-    final tomorrowTimes = PrayerTimesCalculator.computeForDate(
+    final tomorrowTimes = await PrayerTimesCalculator.getBestTimesForDate(
       nowLocal.add(const Duration(days: 1)),
       city: city,
-      manualOffsetMinutes: _prayerOffsetMinutes,
+      perPrayerOffsets: _prayerOffsets,
+      useOnline: _prayerAutoOnline,
     );
+    if (_prayerAutoOnline && mounted) {
+      final cachedToday = PrayerTimesCalculator.loadCachedOnlineTimesForDate(
+        prefs,
+        nowLocal,
+        city: city,
+        perPrayerOffsets: _prayerOffsets,
+      );
+      if (cachedToday != null) {
+        setState(() => _todayOnlinePrayerTimes = cachedToday);
+      }
+    }
 
     int scheduled = 0;
     for (final p in _enabledPrayers.keys) {
@@ -699,11 +800,13 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           Builder(
             builder: (context) {
               final city = PrayerTimesCalculator.cityById(_prayerCityId);
-              final todayPrayerTimes = PrayerTimesCalculator.computeForDate(
-                DateTime.now(),
-                city: city,
-                manualOffsetMinutes: _prayerOffsetMinutes,
-              );
+              final todayPrayerTimes = (_prayerAutoOnline && _todayOnlinePrayerTimes != null)
+                  ? _todayOnlinePrayerTimes!
+                  : PrayerTimesCalculator.computeForDate(
+                      DateTime.now(),
+                      city: city,
+                      perPrayerOffsets: _prayerOffsets,
+                    );
               final timeFmt = DateFormat(use24h ? 'HH:mm' : 'hh:mm a');
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -731,47 +834,71 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             .toList(),
                         onChanged: (v) {
                           if (v != null) {
-                            setState(() => _prayerCityId = v);
+                            setState(() {
+                              _prayerCityId = v;
+                              _todayOnlinePrayerTimes = null;
+                            });
+                            if (_prayerAutoOnline) {
+                              _syncPrayerTimesOnline(showSnack: false);
+                            } else {
+                              _applyPrayerAlerts(showSnack: false);
+                            }
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 6),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.cloud_sync_rounded),
+                        title: Text(
+                          context.tr(
+                            'Auto-Sync Official Prayer Times Online',
+                            'مزامنة المواقيت تلقائياً من الإنترنت (الهيئة المصرية / جوجل)',
+                          ),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          context.tr(
+                            'Fetches exact official daily timings online with offline fallback',
+                            'يجلب المواقيت الرسمية الدقيقة يومياً مع عمل الحساب الفلكي عند انقطاع الإنترنت',
+                          ),
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        value: _prayerAutoOnline,
+                        onChanged: (v) {
+                          setState(() => _prayerAutoOnline = v);
+                          if (v) {
+                            _syncPrayerTimesOnline(showSnack: true);
+                          } else {
+                            setState(() => _todayOnlinePrayerTimes = null);
                             _applyPrayerAlerts(showSnack: false);
                           }
                         },
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          const Icon(Icons.tune_rounded, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
+                      if (_prayerAutoOnline)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: _isSyncingPrayerOnline
+                                ? null
+                                : () => _syncPrayerTimesOnline(showSnack: true),
+                            icon: _isSyncingPrayerOnline
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 17),
+                            label: Text(
                               context.tr(
-                                'Manual Time Adjustment',
-                                'تعديل المواقيت يدوياً (بالدقائق)',
+                                'Refresh Online Times Now',
+                                'تحديث المواقيت الآن من الإنترنت 🌐',
                               ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ),
-                          Text(
-                            _prayerOffsetMinutes == 0
-                                ? '0'
-                                : (_prayerOffsetMinutes > 0
-                                    ? '+$_prayerOffsetMinutes'
-                                    : '$_prayerOffsetMinutes'),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Slider(
-                        value: _prayerOffsetMinutes.toDouble().clamp(-15, 15),
-                        min: -15,
-                        max: 15,
-                        divisions: 30,
-                        onChanged: (v) =>
-                            setState(() => _prayerOffsetMinutes = v.round()),
-                        onChangeEnd: (_) => _applyPrayerAlerts(showSnack: false),
-                      ),
+                        ),
                       const Divider(height: 12),
                       Text(
                         context.tr(
@@ -875,8 +1002,8 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                       const Divider(height: 12),
                       Text(
                         context.tr(
-                          'Enable / Disable Specific Prayers:',
-                          'تفعيل أو إلغاء تنبيه صلوات معينة:',
+                          'Enable / Adjust Each Prayer Individually:',
+                          'تفعيل وتعديل الدقائق لكل صلاة منفردة:',
                         ),
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
@@ -888,20 +1015,113 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                         PrayerName.maghrib,
                         PrayerName.isha,
                       ])
-                        SwitchListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            context.isAr
-                                ? PrayerTimesCalculator.labelAr(p)
-                                : PrayerTimesCalculator.labelEn(p),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(timeFmt.format(todayPrayerTimes[p]!)),
-                          value: _enabledPrayers[p] ?? true,
-                          onChanged: (v) {
-                            setState(() => _enabledPrayers[p] = v);
-                            _applyPrayerAlerts(showSnack: false);
+                        Builder(
+                          builder: (context) {
+                            final off = _prayerOffsets[p] ?? 0;
+                            final offLabel = off == 0
+                                ? '0'
+                                : (off > 0 ? '+$off' : '$off');
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          context.isAr
+                                              ? PrayerTimesCalculator.labelAr(p)
+                                              : PrayerTimesCalculator.labelEn(p),
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          timeFmt.format(todayPrayerTimes[p]!),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        InkWell(
+                                          onTap: () {
+                                            final next = (off - 1).clamp(-20, 20);
+                                            setState(() => _prayerOffsets[p] = next);
+                                            _applyPrayerAlerts(showSnack: false);
+                                          },
+                                          child: const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 5,
+                                            ),
+                                            child: Icon(Icons.remove, size: 15),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: 34,
+                                          child: Text(
+                                            context.isAr ? '$offLabelد' : '${offLabel}m',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: off == 0
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                            ),
+                                          ),
+                                        ),
+                                        InkWell(
+                                          onTap: () {
+                                            final next = (off + 1).clamp(-20, 20);
+                                            setState(() => _prayerOffsets[p] = next);
+                                            _applyPrayerAlerts(showSnack: false);
+                                          },
+                                          child: const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 5,
+                                            ),
+                                            child: Icon(Icons.add, size: 15),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Switch(
+                                    value: _enabledPrayers[p] ?? true,
+                                    onChanged: (v) {
+                                      setState(() => _enabledPrayers[p] = v);
+                                      _applyPrayerAlerts(showSnack: false);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            );
                           },
                         ),
                       const SizedBox(height: 8),

@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum PrayerName { fajr, sunrise, dhuhr, asr, maghrib, isha }
 
@@ -79,6 +82,7 @@ class PrayerTimesCalculator {
     DateTime localDate, {
     PrayerCity? city,
     int manualOffsetMinutes = 0,
+    Map<PrayerName, int>? perPrayerOffsets,
   }) {
     final c = city ?? cities.first;
     final deviceTz = localDate.timeZoneOffset.inMinutes / 60.0;
@@ -115,22 +119,191 @@ class PrayerTimesCalculator {
     final asrAngle = -_darccot(1.0 + _dtan((c.lat - decl).abs()));
     final asrHours = dhuhrHours + hourAngle(asrAngle);
 
-    DateTime toDt(double hours) {
+    DateTime toDt(double hours, PrayerName p) {
       final fixed = _fixHour(hours);
       final h = fixed.floor();
       final m = ((fixed - h) * 60.0).round().clamp(0, 59);
+      final offset = perPrayerOffsets?[p] ?? manualOffsetMinutes;
       return DateTime(localDate.year, localDate.month, localDate.day, h, m)
-          .add(Duration(minutes: manualOffsetMinutes));
+          .add(Duration(minutes: offset));
     }
 
     return {
-      PrayerName.fajr: toDt(fajrHours),
-      PrayerName.sunrise: toDt(sunriseHours),
-      PrayerName.dhuhr: toDt(dhuhrHours),
-      PrayerName.asr: toDt(asrHours),
-      PrayerName.maghrib: toDt(maghribHours),
-      PrayerName.isha: toDt(ishaHours),
+      PrayerName.fajr: toDt(fajrHours, PrayerName.fajr),
+      PrayerName.sunrise: toDt(sunriseHours, PrayerName.sunrise),
+      PrayerName.dhuhr: toDt(dhuhrHours, PrayerName.dhuhr),
+      PrayerName.asr: toDt(asrHours, PrayerName.asr),
+      PrayerName.maghrib: toDt(maghribHours, PrayerName.maghrib),
+      PrayerName.isha: toDt(ishaHours, PrayerName.isha),
     };
+  }
+
+  static String _dateKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Fetches official prayer times from AlAdhan API using Method 5 (Egyptian General
+  /// Authority of Survey — the same official timings displayed by Google in Egypt)
+  /// and caches them in SharedPreferences for offline & native Kotlin reuse.
+  static Future<Map<PrayerName, DateTime>?> fetchOnlineTimesForDate(
+    DateTime localDate, {
+    required PrayerCity city,
+    Map<PrayerName, int>? perPrayerOffsets,
+  }) async {
+    HttpClient? client;
+    try {
+      final dd = localDate.day.toString().padLeft(2, '0');
+      final mm = localDate.month.toString().padLeft(2, '0');
+      final yyyy = localDate.year.toString().padLeft(4, '0');
+      // Method 5 = Egyptian General Authority of Survey (official Egypt / Google timings)
+      final uri = Uri.parse(
+        'https://api.aladhan.com/v1/timings/$dd-$mm-$yyyy'
+        '?latitude=${city.lat}&longitude=${city.lng}&method=5',
+      );
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+      final req = await client.getUrl(uri);
+      req.headers.set('Accept', 'application/json');
+      final resp = await req.close().timeout(const Duration(seconds: 7));
+      if (resp.statusCode != 200) return null;
+      final body = await resp.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      final timings = decoded?['data']?['timings'] as Map<String, dynamic>?;
+      if (timings == null) return null;
+
+      DateTime? parseHm(String? raw, PrayerName p) {
+        if (raw == null || raw.isEmpty) return null;
+        final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(raw);
+        if (m == null) return null;
+        final hh = int.tryParse(m.group(1) ?? '') ?? 0;
+        final mmVal = int.tryParse(m.group(2) ?? '') ?? 0;
+        final offset = perPrayerOffsets?[p] ?? 0;
+        return DateTime(localDate.year, localDate.month, localDate.day, hh, mmVal)
+            .add(Duration(minutes: offset));
+      }
+
+      String? cleanHm(String? raw) {
+        if (raw == null || raw.isEmpty) return null;
+        final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(raw);
+        if (m == null) return null;
+        return '${m.group(1)!.padLeft(2, '0')}:${m.group(2)!}';
+      }
+
+      final fajr = parseHm(timings['Fajr'] as String?, PrayerName.fajr);
+      final sunrise = parseHm(timings['Sunrise'] as String?, PrayerName.sunrise);
+      final dhuhr = parseHm(timings['Dhuhr'] as String?, PrayerName.dhuhr);
+      final asr = parseHm(timings['Asr'] as String?, PrayerName.asr);
+      final maghrib = parseHm(timings['Maghrib'] as String?, PrayerName.maghrib);
+      final isha = parseHm(timings['Isha'] as String?, PrayerName.isha);
+      if (fajr == null || dhuhr == null || asr == null || maghrib == null || isha == null) {
+        return null;
+      }
+
+      // Cache raw HH:mm (before manual per-prayer offsets) for offline & native Android reuse
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final dk = _dateKey(localDate);
+        final rawMap = <String, String?>{
+          'fajr': cleanHm(timings['Fajr'] as String?),
+          'sunrise': cleanHm(timings['Sunrise'] as String?),
+          'dhuhr': cleanHm(timings['Dhuhr'] as String?),
+          'asr': cleanHm(timings['Asr'] as String?),
+          'maghrib': cleanHm(timings['Maghrib'] as String?),
+          'isha': cleanHm(timings['Isha'] as String?),
+        };
+        for (final e in rawMap.entries) {
+          if (e.value != null) {
+            await prefs.setString('prayer_online_${dk}_${city.id}_${e.key}', e.value!);
+          }
+        }
+        await prefs.setString('prayer_online_last_sync', DateTime.now().toIso8601String());
+      } catch (_) {}
+
+      return {
+        PrayerName.fajr: fajr,
+        PrayerName.sunrise: sunrise ?? fajr.add(const Duration(hours: 1, minutes: 20)),
+        PrayerName.dhuhr: dhuhr,
+        PrayerName.asr: asr,
+        PrayerName.maghrib: maghrib,
+        PrayerName.isha: isha,
+      };
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  /// Reads cached online timings for a date/city if available, applying per-prayer offsets.
+  static Map<PrayerName, DateTime>? loadCachedOnlineTimesForDate(
+    SharedPreferences prefs,
+    DateTime localDate, {
+    required PrayerCity city,
+    Map<PrayerName, int>? perPrayerOffsets,
+  }) {
+    final dk = _dateKey(localDate);
+    DateTime? readKey(PrayerName p) {
+      final raw = prefs.getString('prayer_online_${dk}_${city.id}_${p.name}');
+      if (raw == null || !raw.contains(':')) return null;
+      final parts = raw.split(':');
+      final hh = int.tryParse(parts[0]);
+      final mm = int.tryParse(parts[1]);
+      if (hh == null || mm == null) return null;
+      final offset = perPrayerOffsets?[p] ?? 0;
+      return DateTime(localDate.year, localDate.month, localDate.day, hh, mm)
+          .add(Duration(minutes: offset));
+    }
+
+    final fajr = readKey(PrayerName.fajr);
+    final dhuhr = readKey(PrayerName.dhuhr);
+    final asr = readKey(PrayerName.asr);
+    final maghrib = readKey(PrayerName.maghrib);
+    final isha = readKey(PrayerName.isha);
+    if (fajr == null || dhuhr == null || asr == null || maghrib == null || isha == null) {
+      return null;
+    }
+    return {
+      PrayerName.fajr: fajr,
+      PrayerName.sunrise: readKey(PrayerName.sunrise) ?? fajr.add(const Duration(hours: 1, minutes: 20)),
+      PrayerName.dhuhr: dhuhr,
+      PrayerName.asr: asr,
+      PrayerName.maghrib: maghrib,
+      PrayerName.isha: isha,
+    };
+  }
+
+  /// Returns online-synced times (fetching if needed when [useOnline] is true),
+  /// falling back automatically to the offline astronomical calculation.
+  static Future<Map<PrayerName, DateTime>> getBestTimesForDate(
+    DateTime localDate, {
+    required PrayerCity city,
+    Map<PrayerName, int>? perPrayerOffsets,
+    bool useOnline = true,
+    bool forceRefreshOnline = false,
+  }) async {
+    if (useOnline) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (!forceRefreshOnline) {
+          final cached = loadCachedOnlineTimesForDate(
+            prefs,
+            localDate,
+            city: city,
+            perPrayerOffsets: perPrayerOffsets,
+          );
+          if (cached != null) return cached;
+        }
+        final fetched = await fetchOnlineTimesForDate(
+          localDate,
+          city: city,
+          perPrayerOffsets: perPrayerOffsets,
+        );
+        if (fetched != null) return fetched;
+      } catch (_) {}
+    }
+    return computeForDate(
+      localDate,
+      city: city,
+      perPrayerOffsets: perPrayerOffsets,
+    );
   }
 
   static double _julianDate(int y, int m, int d) {
