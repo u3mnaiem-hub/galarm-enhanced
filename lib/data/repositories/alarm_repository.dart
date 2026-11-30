@@ -812,6 +812,8 @@ class AlarmRepository {
       occurrenceCount: alarm.occurrenceCount,
       preAlarmMinutes: alarm.snoozeConfig.preAlarmMinutes,
       wakeChallenge: alarm.snoozeConfig.wakeChallenge,
+      speakTitleOnRing: alarm.snoozeConfig.speakTitleOnRing,
+      checklistItemsJson: jsonEncode(alarm.snoozeConfig.checklistItems),
     );
   }
 

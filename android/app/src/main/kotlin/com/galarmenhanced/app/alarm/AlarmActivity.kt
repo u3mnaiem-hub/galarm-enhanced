@@ -19,9 +19,12 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -238,6 +241,36 @@ class AlarmActivity : Activity(), SensorEventListener {
         root.addView(titleView)
         root.addView(notesView)
 
+        // Optional interactive checklist inside the alarm screen
+        val checklistRaw = payload.optString("checklistItemsJson", "[]")
+        try {
+            val arr = JSONArray(checklistRaw)
+            if (arr.length() > 0) {
+                val listBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 20f
+                        setColor(Color.parseColor("#1E293B"))
+                    }
+                    setPadding(24, 16, 24, 16)
+                    layoutParams = lp
+                }
+                for (i in 0 until arr.length()) {
+                    val itemText = arr.optString(i, "").trim()
+                    if (itemText.isEmpty()) continue
+                    val cb = CheckBox(this).apply {
+                        text = itemText
+                        textSize = 16f
+                        setTextColor(Color.WHITE)
+                        setPadding(8, 8, 8, 8)
+                    }
+                    listBox.addView(cb)
+                }
+                root.addView(listBox)
+            }
+        } catch (_: Throwable) {}
+
         if (activeChallenge == "math") {
             val a = Random.nextInt(6, 24)
             val b = Random.nextInt(4, 19)
@@ -354,6 +387,11 @@ class AlarmActivity : Activity(), SensorEventListener {
         }
 
         root.addView(snoozeBtn)
-        setContentView(root)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.parseColor("#11131A"))
+            addView(root)
+        }
+        setContentView(scroll)
     }
 }

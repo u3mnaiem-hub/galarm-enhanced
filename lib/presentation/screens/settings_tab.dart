@@ -763,8 +763,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   min: 0.0,
                   max: 1.0,
                   divisions: 20,
-                  onChanged: (val) async {
+                  onChanged: (val) {
                     ref.read(widgetOpacityProvider.notifier).state = val;
+                  },
+                  onChangeEnd: (val) async {
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setDouble('widget_opacity', val);
                     await native.setWidgetOpacity(val);

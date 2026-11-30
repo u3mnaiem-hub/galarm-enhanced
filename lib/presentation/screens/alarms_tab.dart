@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:uuid/uuid.dart';
 import '../../l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import '../theme/app_theme.dart';
 import 'alarm_chat_screen.dart';
 import 'alarm_editor_screen.dart';
 import 'alarm_history_screen.dart';
+import 'calendar_alarms_screen.dart';
 import 'help_screen.dart';
 
 class AlarmsTab extends ConsumerStatefulWidget {
@@ -103,6 +106,82 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _showQuickTimerSheet(BuildContext context) async {
+    Future<void> startTimer(int mins) async {
+      final nowLocal = DateTime.now();
+      final target = nowLocal.add(Duration(minutes: mins));
+      String tzId = 'Africa/Cairo';
+      try {
+        tzId = await FlutterTimezone.getLocalTimezone();
+      } catch (_) {}
+      final alarm = Alarm(
+        id: const Uuid().v4(),
+        ownerId: ref.read(currentUserIdProvider),
+        title: context.tr('Quick Timer ($mins min)', 'مؤقّت سريع ($mins دقيقة)'),
+        startAtUtc: target.toUtc(),
+        creatorTimezoneId: tzId,
+        ringtoneUri: ref.read(defaultRingtoneUriProvider),
+        type: AlarmType.personal,
+        state: AlarmState.upcoming,
+        isEnabled: true,
+        updatedAtUtc: DateTime.now().toUtc(),
+      );
+      await ref.read(alarmRepositoryProvider).saveAlarm(alarm);
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Timer set for $mins minutes ✓',
+                'تم ضبط مؤقّت سريع بعد $mins دقيقة ✓',
+              ),
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.tr('Quick Timers (1-Tap)', 'المؤقّت السريع (بلمسة واحدة)'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [5, 10, 15, 30, 45, 60]
+                    .map(
+                      (m) => FilledButton.tonalIcon(
+                        onPressed: () => startTimer(m),
+                        icon: const Icon(Icons.timer_outlined, size: 18),
+                        label: Text(
+                          context.tr('$m min', '$m دقيقة'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmDelete(
@@ -277,7 +356,21 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
         ),
         actions: [
           IconButton(
-            icon: Icon(_showSearch ? Icons.search_off_rounded : Icons.search_rounded),
+            icon: const Icon(Icons.timer_outlined, size: 22),
+            tooltip: context.tr('Quick Timers', 'المؤقّت السريع'),
+            onPressed: () => _showQuickTimerSheet(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.calendar_month_rounded, size: 22),
+            tooltip: context.tr('Calendar View', 'تقويم المنبّهات'),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CalendarAlarmsScreen()),
+              );
+            },
+          ),
+          IconButton(
+            icon: Icon(_showSearch ? Icons.search_off_rounded : Icons.search_rounded, size: 22),
             tooltip: context.tr('Search alarms', 'بحث في المنبهات'),
             onPressed: () {
               setState(() {
@@ -290,7 +383,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
             },
           ),
           IconButton(
-            icon: const Icon(Icons.help_outline_rounded, size: 26),
+            icon: const Icon(Icons.help_outline_rounded, size: 23),
             tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
             onPressed: () {
               Navigator.of(context).push(

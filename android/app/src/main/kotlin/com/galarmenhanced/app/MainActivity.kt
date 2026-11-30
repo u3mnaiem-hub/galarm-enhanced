@@ -11,6 +11,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,8 @@ class MainActivity : FlutterActivity() {
     private var pendingBackupContent: String? = null
     private var pendingBackupResult: MethodChannel.Result? = null
     private var pendingOpenVoiceFromWidget: Boolean = false
+    private var voiceMemoRecorder: MediaRecorder? = null
+    private var voiceMemoFilePath: String? = null
 
     companion object {
         private const val REQ_SAVE_BACKUP = 2005
@@ -302,6 +305,14 @@ class MainActivity : FlutterActivity() {
                         U3mAlarmWidgetProvider.updateAllWidgets(this)
                         result.success(true)
                     }
+                    "startVoiceMemoRecord" -> {
+                        val started = startVoiceMemoRecord()
+                        result.success(started)
+                    }
+                    "stopVoiceMemoRecord" -> {
+                        val path = stopVoiceMemoRecord()
+                        result.success(path)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -416,7 +427,66 @@ class MainActivity : FlutterActivity() {
         } catch (_: Throwable) {}
     }
 
+    private fun startVoiceMemoRecord(): Boolean {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                2026
+            )
+            return false
+        }
+        return try {
+            stopVoiceMemoRecord()
+            val dir = File(filesDir, "ringtones").apply { mkdirs() }
+            val outFile = File(dir, "voice_memo_${System.currentTimeMillis()}.m4a")
+            val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(this)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            rec.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(96000)
+                setAudioSamplingRate(44100)
+                setOutputFile(outFile.absolutePath)
+                prepare()
+                start()
+            }
+            voiceMemoRecorder = rec
+            voiceMemoFilePath = outFile.absolutePath
+            true
+        } catch (_: Throwable) {
+            voiceMemoRecorder = null
+            voiceMemoFilePath = null
+            false
+        }
+    }
+
+    private fun stopVoiceMemoRecord(): String? {
+        val rec = voiceMemoRecorder ?: return null
+        val path = voiceMemoFilePath
+        voiceMemoRecorder = null
+        voiceMemoFilePath = null
+        return try {
+            rec.stop()
+            rec.release()
+            if (path != null && File(path).exists() && File(path).length() > 0) path else null
+        } catch (_: Throwable) {
+            try {
+                rec.release()
+            } catch (_: Throwable) {}
+            null
+        }
+    }
+
     override fun onDestroy() {
+        stopVoiceMemoRecord()
         voiceChannel?.dispose()
         voiceChannel = null
         super.onDestroy()
@@ -444,6 +514,8 @@ class MainActivity : FlutterActivity() {
         val occurrenceCount = (args["occurrenceCount"] as? Number)?.toInt() ?: 0
         val preAlarmMinutes = (args["preAlarmMinutes"] as? Number)?.toInt() ?: 0
         val wakeChallenge = args["wakeChallenge"] as? String ?: "none"
+        val speakTitleOnRing = args["speakTitleOnRing"] as? Boolean ?: false
+        val checklistItemsJson = args["checklistItemsJson"] as? String ?: "[]"
 
         // Persist alarm metadata so BootCompletedReceiver can reschedule after reboot/timezone change
         val prefs = getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
@@ -468,6 +540,8 @@ class MainActivity : FlutterActivity() {
             put("occurrenceCount", occurrenceCount)
             put("preAlarmMinutes", preAlarmMinutes)
             put("wakeChallenge", wakeChallenge)
+            put("speakTitleOnRing", speakTitleOnRing)
+            put("checklistItemsJson", checklistItemsJson)
         }
         prefs.edit()
             .putString("alarm_$alarmId", payload.toString())

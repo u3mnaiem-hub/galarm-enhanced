@@ -22,13 +22,17 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import com.galarmenhanced.app.MainActivity
 import org.json.JSONObject
+import java.util.Locale
 
 class AlarmRingingService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
+    private var alarmTts: TextToSpeech? = null
+    private var speakTitleRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
     private var volumeStep = 0.1f
     private var currentPayloadRaw: String? = null
@@ -187,10 +191,12 @@ class AlarmRingingService : Service() {
         val ringOnVibrateSilent = payload.optBoolean("ringOnVibrateSilent", true)
         val ringDurationSeconds = payload.optInt("ringDurationSeconds", 0)
         val snoozeDurationMinutes = payload.optInt("snoozeDurationMinutes", 5)
+        val speakTitleOnRing = payload.optBoolean("speakTitleOnRing", false)
 
         startForegroundWithNotification(title, notes, snoozeDurationMinutes, payloadRaw)
         startAlarmAudio(ringtoneUri, targetVolume, gradualVolume, ringOnVibrateSilent)
         if (vibrate) startVibration()
+        if (speakTitleOnRing) startSpeakingTitle(title)
 
         // Launch full-screen lock-screen AlarmActivity
         try {
@@ -466,9 +472,51 @@ class AlarmRingingService : Service() {
         }
     }
 
+    private fun startSpeakingTitle(title: String) {
+        try {
+            alarmTts?.stop()
+            alarmTts?.shutdown()
+            alarmTts = TextToSpeech(this) { status ->
+                if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+                val tts = alarmTts ?: return@TextToSpeech
+                try {
+                    val arLoc = Locale.forLanguageTag("ar-EG")
+                    val chosen = when {
+                        tts.isLanguageAvailable(arLoc) >= TextToSpeech.LANG_AVAILABLE -> arLoc
+                        tts.isLanguageAvailable(Locale("ar")) >= TextToSpeech.LANG_AVAILABLE -> Locale("ar")
+                        else -> Locale.getDefault()
+                    }
+                    tts.language = chosen
+                    tts.setSpeechRate(0.95f)
+                    val phrase = if (chosen.language == "ar") "حان موعد $title" else "Alarm: $title"
+                    val runnable = object : Runnable {
+                        override fun run() {
+                            try {
+                                alarmTts?.speak(
+                                    phrase,
+                                    TextToSpeech.QUEUE_FLUSH,
+                                    null,
+                                    "alarm_speak_${System.currentTimeMillis()}"
+                                )
+                            } catch (_: Throwable) {}
+                            handler.postDelayed(this, 8_000L)
+                        }
+                    }
+                    speakTitleRunnable = runnable
+                    handler.postDelayed(runnable, 1_500L)
+                } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {}
+    }
+
     override fun onDestroy() {
         unregisterHardwareSilenceReceiver()
         handler.removeCallbacksAndMessages(null)
+        try {
+            alarmTts?.stop()
+            alarmTts?.shutdown()
+        } catch (_: Throwable) {}
+        alarmTts = null
         mediaPlayer?.stop()
         mediaPlayer?.release()
         mediaPlayer = null

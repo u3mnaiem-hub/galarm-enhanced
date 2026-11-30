@@ -25,6 +25,8 @@ class NativeAlarmChannel {
     required int occurrenceCount,
     int preAlarmMinutes = 0,
     String wakeChallenge = 'none',
+    bool speakTitleOnRing = false,
+    String checklistItemsJson = '[]',
   }) async {
     final result = await _channel.invokeMethod<bool>('scheduleExactAlarm', {
       'requestCode': alarmRequestCode,
@@ -47,8 +49,26 @@ class NativeAlarmChannel {
       'occurrenceCount': occurrenceCount,
       'preAlarmMinutes': preAlarmMinutes,
       'wakeChallenge': wakeChallenge,
+      'speakTitleOnRing': speakTitleOnRing,
+      'checklistItemsJson': checklistItemsJson,
     });
     return result ?? false;
+  }
+
+  Future<bool> startVoiceMemoRecord() async {
+    try {
+      return await _channel.invokeMethod<bool>('startVoiceMemoRecord') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> stopVoiceMemoRecord() async {
+    try {
+      return await _channel.invokeMethod<String>('stopVoiceMemoRecord');
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> consumeOpenVoiceFlag() async {

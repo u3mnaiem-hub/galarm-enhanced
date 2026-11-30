@@ -11,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
+import '../../domain/services/hijri_helper.dart';
+import '../../domain/services/prayer_times_calculator.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import 'buddies_screen.dart';
@@ -48,6 +50,10 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   late String _categoryTag;
   late int _preAlarmMinutes;
   late String _wakeChallenge;
+  late bool _speakTitleOnRing;
+  late List<String> _checklistItems;
+  final TextEditingController _checklistInputCtrl = TextEditingController();
+  bool _isRecordingMemo = false;
 
   late String _ringtoneUri;
   late double _volume;
@@ -92,6 +98,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     _categoryTag = e?.snoozeConfig.categoryTag ?? '';
     _preAlarmMinutes = e?.snoozeConfig.preAlarmMinutes ?? 0;
     _wakeChallenge = e?.snoozeConfig.wakeChallenge ?? 'none';
+    _speakTitleOnRing = e?.snoozeConfig.speakTitleOnRing ?? false;
+    _checklistItems = [...(e?.snoozeConfig.checklistItems ?? const <String>[])];
 
     final mainDefaultUri = ref.read(defaultRingtoneUriProvider);
     _ringtoneUri = e?.ringtoneUri ?? mainDefaultUri;
@@ -111,8 +119,290 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   void dispose() {
     _titleCtrl.dispose();
     _notesCtrl.dispose();
+    _checklistInputCtrl.dispose();
     _previewPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleVoiceMemoRecording() async {
+    final native = ref.read(nativeAlarmChannelProvider);
+    if (_isRecordingMemo) {
+      final path = await native.stopVoiceMemoRecord();
+      if (mounted) {
+        setState(() {
+          _isRecordingMemo = false;
+          if (path != null && path.isNotEmpty) {
+            _ringtoneUri = path;
+          }
+        });
+        if (path != null && path.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  'Voice ringtone recorded and selected!',
+                  'تم تسجيل نغمتك الصوتية وتعيينها للمنبّه ✓',
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    } else {
+      final ok = await native.startVoiceMemoRecord();
+      if (mounted) {
+        setState(() => _isRecordingMemo = ok);
+        if (!ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  'Grant Microphone permission and tap again to record.',
+                  'اسمح بإذن الميكروفون ثم اضغط مرة أخرى لبدء التسجيل.',
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _showHijriPickerDialog() async {
+    final currentH = HijriDate.fromGregorian(_selectedDate);
+    int pickedMonth = currentH.month;
+    int pickedDay = currentH.day;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(context.tr('Hijri Date Alarm', 'ضبط موعد بالتاريخ الهجري')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: Text(context.tr('White Days (13th)', 'الأيام البيض (13 هـ)')),
+                    onPressed: () {
+                      final dt = HijriDate.nextGregorianForHijri(hijriDay: 13);
+                      setState(() {
+                        _selectedDate = dt;
+                        _categoryTag = 'worship';
+                        if (_titleCtrl.text.trim().isEmpty) {
+                          _titleCtrl.text = context.tr('White Days Fasting', 'صيام الأيام البيض');
+                        }
+                      });
+                      Navigator.of(ctx).pop();
+                    },
+                  ),
+                  ActionChip(
+                    label: Text(context.tr('1st of Hijri Month', 'أول الشهر الهجري')),
+                    onPressed: () {
+                      final dt = HijriDate.nextGregorianForHijri(hijriDay: 1);
+                      setState(() => _selectedDate = dt);
+                      Navigator.of(ctx).pop();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      value: pickedDay,
+                      decoration: InputDecoration(
+                        labelText: context.tr('Day', 'اليوم'),
+                      ),
+                      items: List.generate(
+                        30,
+                        (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}')),
+                      ),
+                      onChanged: (v) {
+                        if (v != null) setLocal(() => pickedDay = v);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<int>(
+                      value: pickedMonth,
+                      decoration: InputDecoration(
+                        labelText: context.tr('Hijri Month', 'الشهر الهجري'),
+                      ),
+                      items: List.generate(
+                        12,
+                        (i) => DropdownMenuItem(
+                          value: i + 1,
+                          child: Text(
+                            context.isAr
+                                ? HijriDate.monthsAr[i]
+                                : HijriDate.monthsEn[i],
+                          ),
+                        ),
+                      ),
+                      onChanged: (v) {
+                        if (v != null) setLocal(() => pickedMonth = v);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.tr('Cancel', 'إلغاء')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final dt = HijriDate.nextGregorianForHijri(
+                  hijriDay: pickedDay,
+                  hijriMonth: pickedMonth,
+                );
+                setState(() => _selectedDate = dt);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.tr('Apply', 'تعيين')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showPrayerTimePickerDialog() async {
+    PrayerCity selectedCity = PrayerTimesCalculator.cities.first;
+    PrayerName selectedPrayer = PrayerName.fajr;
+    int offsetMinutes = 0;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final times = PrayerTimesCalculator.computeForDate(
+            _selectedDate,
+            city: selectedCity,
+          );
+          final basePrayerDt = times[selectedPrayer]!;
+          final targetDt = basePrayerDt.add(Duration(minutes: offsetMinutes));
+          final targetTime = TimeOfDay(hour: targetDt.hour, minute: targetDt.minute);
+
+          return AlertDialog(
+            title: Text(context.tr('Prayer Time Alarm', 'منبّه بمواقيت الصلاة')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedCity.id,
+                  decoration: InputDecoration(labelText: context.tr('City', 'المدينة')),
+                  items: PrayerTimesCalculator.cities
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.id,
+                          child: Text(context.isAr ? c.nameAr : c.nameEn),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    if (id == null) return;
+                    setLocal(() {
+                      selectedCity = PrayerTimesCalculator.cities
+                          .firstWhere((c) => c.id == id);
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<PrayerName>(
+                  value: selectedPrayer,
+                  decoration: InputDecoration(labelText: context.tr('Prayer', 'الصلاة')),
+                  items: PrayerName.values
+                      .map(
+                        (p) => DropdownMenuItem(
+                          value: p,
+                          child: Text(
+                            context.isAr
+                                ? PrayerTimesCalculator.labelAr(p)
+                                : PrayerTimesCalculator.labelEn(p),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (p) {
+                    if (p != null) setLocal(() => selectedPrayer = p);
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  value: offsetMinutes,
+                  decoration: InputDecoration(labelText: context.tr('Offset', 'التوقيت')),
+                  items: [
+                    DropdownMenuItem(value: -15, child: Text(context.tr('15 min before', 'قبل بـ 15 دقيقة'))),
+                    DropdownMenuItem(value: -10, child: Text(context.tr('10 min before', 'قبل بـ 10 دقائق'))),
+                    DropdownMenuItem(value: 0, child: Text(context.tr('At prayer time', 'في موعد الصلاة'))),
+                    DropdownMenuItem(value: 10, child: Text(context.tr('10 min after', 'بعد بـ 10 دقائق'))),
+                    DropdownMenuItem(value: 15, child: Text(context.tr('15 min after', 'بعد بـ 15 دقيقة'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => offsetMinutes = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${context.tr("Calculated time:", "الوقت المحسوب:")} ${targetTime.format(ctx)}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(context.tr('Cancel', 'إلغاء')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final pLabel = context.isAr
+                      ? PrayerTimesCalculator.labelAr(selectedPrayer)
+                      : PrayerTimesCalculator.labelEn(selectedPrayer);
+                  setState(() {
+                    _selectedDate = DateTime(targetDt.year, targetDt.month, targetDt.day);
+                    _selectedTime = targetTime;
+                    _categoryTag = 'worship';
+                    if (_titleCtrl.text.trim().isEmpty) {
+                      _titleCtrl.text = offsetMinutes < 0
+                          ? context.tr(
+                              '${offsetMinutes.abs()}m before $pLabel',
+                              'قبل صلاة $pLabel بـ ${offsetMinutes.abs()} دقيقة',
+                            )
+                          : (offsetMinutes > 0
+                              ? context.tr(
+                                  '${offsetMinutes}m after $pLabel',
+                                  'بعد صلاة $pLabel بـ $offsetMinutes دقيقة',
+                                )
+                              : context.tr('$pLabel Prayer', 'صلاة $pLabel'));
+                    }
+                  });
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(context.tr('Apply', 'تعيين')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _pickCustomAudio() async {
@@ -213,6 +503,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         categoryTag: _categoryTag,
         preAlarmMinutes: _preAlarmMinutes,
         wakeChallenge: _wakeChallenge,
+        speakTitleOnRing: _speakTitleOnRing,
+        checklistItems: _checklistItems,
       ),
       ringtoneUri: _ringtoneUri,
       volume: _volume,
@@ -706,6 +998,38 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _showHijriPickerDialog,
+                      icon: const Icon(Icons.nights_stay_outlined, size: 18),
+                      label: Text(
+                        context.isAr
+                            ? HijriDate.fromGregorian(_selectedDate).formatAr()
+                            : HijriDate.fromGregorian(_selectedDate).formatEn(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _showPrayerTimePickerDialog,
+                      icon: const Icon(Icons.mosque_outlined, size: 18),
+                      label: Text(
+                        context.tr('Prayer Times', 'مواقيت الصلاة'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<RepeatFrequency>(
                 value: _repeatFreq,
@@ -910,6 +1234,24 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                               ),
                             ),
                           ),
+                          FilledButton.tonalIcon(
+                            style: _isRecordingMemo
+                                ? FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFDC2626),
+                                    foregroundColor: Colors.white,
+                                  )
+                                : null,
+                            onPressed: _toggleVoiceMemoRecording,
+                            icon: Icon(
+                              _isRecordingMemo ? Icons.stop_circle : Icons.mic_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _isRecordingMemo
+                                  ? context.tr('Stop Recording', 'إيقاف التسجيل')
+                                  : context.tr('Record Voice Tone', 'تسجيل نغمة بصوتك'),
+                            ),
+                          ),
                           if (_ringtoneUri != mainDefaultUri)
                             TextButton.icon(
                               onPressed: () async {
@@ -1028,6 +1370,83 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                           ),
                         ],
                       ),
+                      const Divider(height: 16),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.record_voice_over_rounded, size: 20),
+                        title: Text(
+                          context.tr(
+                            'Speaking Alarm (Read Title Aloud)',
+                            'المنبّه الناطق (قراءة اسم المنبّه بصوت عالٍ)',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                        value: _speakTitleOnRing,
+                        onChanged: (v) => setState(() => _speakTitleOnRing = v),
+                      ),
+                      const Divider(height: 16),
+                      Text(
+                        context.tr(
+                          'Alarm Checklist (shown when ringing)',
+                          'قائمة مهام داخل المنبّه (تظهر عند الرنين)',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _checklistInputCtrl,
+                              decoration: InputDecoration(
+                                hintText: context.tr(
+                                  'e.g. Keys, Wallet, Charger...',
+                                  'مثلاً: المفاتيح، المحفظة، الشاحن...',
+                                ),
+                                isDense: true,
+                              ),
+                              onSubmitted: (v) {
+                                final t = v.trim();
+                                if (t.isEmpty) return;
+                                setState(() {
+                                  _checklistItems.add(t);
+                                  _checklistInputCtrl.clear();
+                                });
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton.filledTonal(
+                            icon: const Icon(Icons.add),
+                            onPressed: () {
+                              final t = _checklistInputCtrl.text.trim();
+                              if (t.isEmpty) return;
+                              setState(() {
+                                _checklistItems.add(t);
+                                _checklistInputCtrl.clear();
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      if (_checklistItems.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: _checklistItems
+                              .map(
+                                (item) => Chip(
+                                  label: Text(item, style: const TextStyle(fontSize: 12)),
+                                  deleteIcon: const Icon(Icons.close, size: 16),
+                                  onDeleted: () => setState(() {
+                                    _checklistItems.remove(item);
+                                  }),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
                     ],
                   ),
                 ),

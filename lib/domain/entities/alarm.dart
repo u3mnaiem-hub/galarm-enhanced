@@ -121,6 +121,8 @@ class SnoozeConfig {
   final String categoryTag; // '', 'medicine', 'work', 'worship', 'appointments'
   final int preAlarmMinutes; // 0 = off, 5, 10, 15, 30
   final String wakeChallenge; // 'none', 'math', 'shake'
+  final bool speakTitleOnRing; // TTS reads alarm title aloud while ringing
+  final List<String> checklistItems; // Optional checklist shown on ringing screen
 
   const SnoozeConfig({
     this.snoozeDurationMinutes = 5,
@@ -130,6 +132,8 @@ class SnoozeConfig {
     this.categoryTag = '',
     this.preAlarmMinutes = 0,
     this.wakeChallenge = 'none',
+    this.speakTitleOnRing = false,
+    this.checklistItems = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -140,6 +144,8 @@ class SnoozeConfig {
         'categoryTag': categoryTag,
         'preAlarmMinutes': preAlarmMinutes,
         'wakeChallenge': wakeChallenge,
+        'speakTitleOnRing': speakTitleOnRing,
+        'checklistItems': checklistItems,
       };
 
   factory SnoozeConfig.fromJson(Map<String, dynamic> json) => SnoozeConfig(
@@ -152,6 +158,12 @@ class SnoozeConfig {
         categoryTag: (json['categoryTag'] as String?) ?? '',
         preAlarmMinutes: (json['preAlarmMinutes'] as num?)?.toInt() ?? 0,
         wakeChallenge: (json['wakeChallenge'] as String?) ?? 'none',
+        speakTitleOnRing: json['speakTitleOnRing'] as bool? ?? false,
+        checklistItems: (json['checklistItems'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .where((s) => s.trim().isNotEmpty)
+                .toList() ??
+            const [],
       );
 
   String toJsonString() => jsonEncode(toJson());
