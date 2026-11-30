@@ -119,14 +119,14 @@
                     android:padding="9dp"
                     android:scaleType="centerInside"
                     android:src="@android:drawable/ic_btn_speak_now"
-                    android:tint="#FDE047" />
+                    android:tint="#FACC15" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="مصروفي"
-                    android:textColor="#A7F3D0"
+                    android:textColor="#FDE047"
                     android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>
