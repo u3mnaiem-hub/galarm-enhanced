@@ -531,6 +531,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        stopAdhanPreviewPlayer()
         stopVoiceMemoRecord()
         voiceChannel?.dispose()
         voiceChannel = null
@@ -708,10 +709,5 @@ class MainActivity : FlutterActivity() {
             adhanPreviewPlayer?.release()
         } catch (_: Throwable) {}
         adhanPreviewPlayer = null
-    }
-
-    override fun onDestroy() {
-        stopAdhanPreviewPlayer()
-        super.onDestroy()
     }
 }
