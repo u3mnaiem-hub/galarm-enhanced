@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.RemoteViews
 import android.widget.Toast
 import com.galarmenhanced.app.MainActivity
@@ -21,10 +22,18 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_OPEN_MASROFY) {
             try {
+                // First try deep link masrofy://voice to open Masrofy's verified voice expense flow directly
+                val deepLink = Intent(Intent.ACTION_VIEW, Uri.parse("masrofy://voice")).apply {
+                    setPackage("com.masrofy.app")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                if (deepLink.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(deepLink)
+                    return
+                }
                 val launch = context.packageManager.getLaunchIntentForPackage("com.masrofy.app")
                 if (launch != null) {
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    launch.putExtra("open_voice_expense", true)
                     context.startActivity(launch)
                 } else {
                     Toast.makeText(

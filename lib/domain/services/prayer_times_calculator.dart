@@ -8,7 +8,7 @@ class PrayerCity {
   final String nameEn;
   final double lat;
   final double lng;
-  final double tzOffsetHours;
+  final double? fixedTzOffsetHours; // null = use device local timezone (handles Egypt DST automatically)
 
   const PrayerCity({
     required this.id,
@@ -16,21 +16,30 @@ class PrayerCity {
     required this.nameEn,
     required this.lat,
     required this.lng,
-    required this.tzOffsetHours,
+    this.fixedTzOffsetHours,
   });
 }
 
 /// Offline astronomical prayer times calculator (Egyptian General Authority of Survey:
-/// Fajr 19.5°, Isha 17.5°, Shafi Asr factor 1).
+/// Fajr 19.5°, Isha 17.5°, Shafi Asr factor 1) covering all Egypt regions + major Arab cities.
 class PrayerTimesCalculator {
   static const List<PrayerCity> cities = [
-    PrayerCity(id: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', lat: 30.0444, lng: 31.2357, tzOffsetHours: 2.0),
-    PrayerCity(id: 'alex', nameAr: 'الإسكندرية', nameEn: 'Alexandria', lat: 31.2001, lng: 29.9187, tzOffsetHours: 2.0),
-    PrayerCity(id: 'makkah', nameAr: 'مكة المكرمة', nameEn: 'Makkah', lat: 21.4225, lng: 39.8262, tzOffsetHours: 3.0),
-    PrayerCity(id: 'riyadh', nameAr: 'الرياض', nameEn: 'Riyadh', lat: 24.7136, lng: 46.6753, tzOffsetHours: 3.0),
-    PrayerCity(id: 'dubai', nameAr: 'دبي', nameEn: 'Dubai', lat: 25.2048, lng: 55.2708, tzOffsetHours: 4.0),
-    PrayerCity(id: 'amman', nameAr: 'عمّان', nameEn: 'Amman', lat: 31.9454, lng: 35.9284, tzOffsetHours: 3.0),
+    PrayerCity(id: 'cairo', nameAr: 'القاهرة والجيزة', nameEn: 'Cairo & Giza', lat: 30.0444, lng: 31.2357),
+    PrayerCity(id: 'alex', nameAr: 'الإسكندرية', nameEn: 'Alexandria', lat: 31.2001, lng: 29.9187),
+    PrayerCity(id: 'delta', nameAr: 'الدلتا (المنصورة / طنطا)', nameEn: 'Delta (Mansoura / Tanta)', lat: 31.0409, lng: 31.3785),
+    PrayerCity(id: 'canal', nameAr: 'مدن القناة (الإسماعيلية / بورسعيد)', nameEn: 'Suez Canal Cities', lat: 30.5965, lng: 32.2715),
+    PrayerCity(id: 'assiut', nameAr: 'الصعيد (أسيوط / المنيا)', nameEn: 'Upper Egypt (Assiut)', lat: 27.1809, lng: 31.1837),
+    PrayerCity(id: 'aswan', nameAr: 'الأقصر وأسوان', nameEn: 'Luxor & Aswan', lat: 25.6872, lng: 32.6396),
+    PrayerCity(id: 'redsea', nameAr: 'البحر الأحمر وسيناء', nameEn: 'Red Sea & Sinai', lat: 27.2579, lng: 33.8116),
+    PrayerCity(id: 'matrouh', nameAr: 'مرسى مطروح', nameEn: 'Matrouh', lat: 31.3543, lng: 27.2373),
+    PrayerCity(id: 'makkah', nameAr: 'مكة المكرمة', nameEn: 'Makkah', lat: 21.4225, lng: 39.8262, fixedTzOffsetHours: 3.0),
+    PrayerCity(id: 'riyadh', nameAr: 'الرياض', nameEn: 'Riyadh', lat: 24.7136, lng: 46.6753, fixedTzOffsetHours: 3.0),
+    PrayerCity(id: 'dubai', nameAr: 'دبي', nameEn: 'Dubai', lat: 25.2048, lng: 55.2708, fixedTzOffsetHours: 4.0),
   ];
+
+  static PrayerCity cityById(String id) {
+    return cities.firstWhere((c) => c.id == id, orElse: () => cities.first);
+  }
 
   static String labelAr(PrayerName p) {
     switch (p) {
@@ -69,10 +78,11 @@ class PrayerTimesCalculator {
   static Map<PrayerName, DateTime> computeForDate(
     DateTime localDate, {
     PrayerCity? city,
+    int manualOffsetMinutes = 0,
   }) {
     final c = city ?? cities.first;
-    final tz = localDate.timeZoneOffset.inMinutes / 60.0;
-    final effectiveTz = city == null ? tz : c.tzOffsetHours;
+    final deviceTz = localDate.timeZoneOffset.inMinutes / 60.0;
+    final effectiveTz = c.fixedTzOffsetHours ?? deviceTz;
 
     final jd = _julianDate(localDate.year, localDate.month, localDate.day) -
         c.lng / (15.0 * 24.0);
@@ -109,7 +119,8 @@ class PrayerTimesCalculator {
       final fixed = _fixHour(hours);
       final h = fixed.floor();
       final m = ((fixed - h) * 60.0).round().clamp(0, 59);
-      return DateTime(localDate.year, localDate.month, localDate.day, h, m);
+      return DateTime(localDate.year, localDate.month, localDate.day, h, m)
+          .add(Duration(minutes: manualOffsetMinutes));
     }
 
     return {

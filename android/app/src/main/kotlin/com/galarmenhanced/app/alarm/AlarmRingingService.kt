@@ -194,9 +194,13 @@ class AlarmRingingService : Service() {
         val speakTitleOnRing = payload.optBoolean("speakTitleOnRing", false)
 
         startForegroundWithNotification(title, notes, snoozeDurationMinutes, payloadRaw)
-        startAlarmAudio(ringtoneUri, targetVolume, gradualVolume, ringOnVibrateSilent)
-        if (vibrate) startVibration()
-        if (speakTitleOnRing) startSpeakingTitle(title)
+        if (ringtoneUri == "adhan_takbir") {
+            playAdhanTakbirOnly(title, payload)
+        } else {
+            startAlarmAudio(ringtoneUri, targetVolume, gradualVolume, ringOnVibrateSilent)
+            if (vibrate) startVibration()
+            if (speakTitleOnRing) startSpeakingTitle(title)
+        }
 
         // Launch full-screen lock-screen AlarmActivity
         try {
@@ -469,6 +473,71 @@ class AlarmRingingService : Service() {
         } else {
             @Suppress("DEPRECATION")
             vibrator?.vibrate(pattern, 0)
+        }
+    }
+
+    /**
+     * Plays ONLY the opening Adhan Takbir ("اللهُ أكبرُ، اللهُ أكبر") calmly when prayer time arrives,
+     * then automatically finishes and schedules the next day's repeat cleanly.
+     */
+    private fun playAdhanTakbirOnly(title: String, payload: JSONObject) {
+        try {
+            alarmTts?.stop()
+            alarmTts?.shutdown()
+            alarmTts = TextToSpeech(this) { status ->
+                if (status != TextToSpeech.SUCCESS) {
+                    // Fallback to a brief gentle notification chime if TTS unavailable
+                    startAlarmAudio("phone_notification", 0.65f, false, true)
+                    return@TextToSpeech
+                }
+                val tts = alarmTts ?: return@TextToSpeech
+                try {
+                    val arEg = Locale.forLanguageTag("ar-EG")
+                    val arSa = Locale("ar", "SA")
+                    val arGeneric = Locale("ar")
+                    val chosen = when {
+                        tts.isLanguageAvailable(arSa) >= TextToSpeech.LANG_AVAILABLE -> arSa
+                        tts.isLanguageAvailable(arEg) >= TextToSpeech.LANG_AVAILABLE -> arEg
+                        tts.isLanguageAvailable(arGeneric) >= TextToSpeech.LANG_AVAILABLE -> arGeneric
+                        else -> null
+                    }
+                    if (chosen == null) {
+                        startAlarmAudio("phone_notification", 0.65f, false, true)
+                        return@TextToSpeech
+                    }
+                    tts.language = chosen
+                    tts.setSpeechRate(0.76f)
+                    tts.setPitch(0.90f)
+                    tts.speak(
+                        "اللهُ أكبرُ، اللهُ أكبر",
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "adhan_takbir_1"
+                    )
+                    handler.postDelayed({
+                        try {
+                            alarmTts?.speak(
+                                "اللهُ أكبرُ، اللهُ أكبر",
+                                TextToSpeech.QUEUE_ADD,
+                                null,
+                                "adhan_takbir_2"
+                            )
+                        } catch (_: Throwable) {}
+                    }, 3_500L)
+                } catch (_: Throwable) {
+                    startAlarmAudio("phone_notification", 0.65f, false, true)
+                }
+            }
+            // Auto-complete Takbir-only prayer alert after 11 seconds & schedule tomorrow's prayer
+            handler.postDelayed({
+                try {
+                    AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, payload)
+                } catch (_: Throwable) {}
+                sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
+                stopSelf()
+            }, 11_000L)
+        } catch (_: Throwable) {
+            startAlarmAudio("phone_notification", 0.65f, false, true)
         }
     }
 

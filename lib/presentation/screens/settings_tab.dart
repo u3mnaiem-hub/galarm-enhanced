@@ -11,6 +11,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/platform/native_voice_channel.dart';
+import '../../domain/entities/alarm.dart';
+import '../../domain/services/prayer_times_calculator.dart';
 import '../../l10n/tr.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
@@ -38,10 +40,117 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   int _voskProgress = 0;
   String? _offlineProgressMsg;
 
+  // Prayer alerts & Adhan Takbir state (Egypt regions + per-prayer toggles)
+  String _prayerCityId = 'cairo';
+  int _prayerOffsetMinutes = 0;
+  bool _prayerTakbirOnly = true;
+  final Map<PrayerName, bool> _enabledPrayers = {
+    PrayerName.fajr: true,
+    PrayerName.dhuhr: true,
+    PrayerName.asr: true,
+    PrayerName.maghrib: true,
+    PrayerName.isha: true,
+  };
+
   @override
   void initState() {
     super.initState();
     Future.microtask(_initOfflineStatus);
+    Future.microtask(_loadPrayerSettings);
+  }
+
+  Future<void> _loadPrayerSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _prayerCityId = prefs.getString('prayer_city_id') ?? 'cairo';
+      _prayerOffsetMinutes = prefs.getInt('prayer_offset_min') ?? 0;
+      _prayerTakbirOnly = prefs.getBool('prayer_takbir_only') ?? true;
+      for (final p in _enabledPrayers.keys) {
+        _enabledPrayers[p] = prefs.getBool('prayer_enabled_${p.name}') ?? true;
+      }
+    });
+  }
+
+  Future<void> _applyPrayerAlerts() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('prayer_city_id', _prayerCityId);
+    await prefs.setInt('prayer_offset_min', _prayerOffsetMinutes);
+    await prefs.setBool('prayer_takbir_only', _prayerTakbirOnly);
+    for (final entry in _enabledPrayers.entries) {
+      await prefs.setBool('prayer_enabled_${entry.key.name}', entry.value);
+    }
+
+    final repo = ref.read(alarmRepositoryProvider);
+    final uid = ref.read(currentUserIdProvider);
+    final city = PrayerTimesCalculator.cityById(_prayerCityId);
+    final nowLocal = DateTime.now();
+    final todayTimes = PrayerTimesCalculator.computeForDate(
+      nowLocal,
+      city: city,
+      manualOffsetMinutes: _prayerOffsetMinutes,
+    );
+    final tomorrowTimes = PrayerTimesCalculator.computeForDate(
+      nowLocal.add(const Duration(days: 1)),
+      city: city,
+      manualOffsetMinutes: _prayerOffsetMinutes,
+    );
+
+    int scheduled = 0;
+    for (final p in _enabledPrayers.keys) {
+      final alarmId = 'prayer_${p.name}';
+      final isOn = _enabledPrayers[p] ?? false;
+      if (!isOn) {
+        await repo.deleteAlarm(alarmId);
+        continue;
+      }
+      var target = todayTimes[p]!;
+      if (!target.isAfter(nowLocal)) {
+        target = tomorrowTimes[p]!;
+      }
+      final titleAr = 'أذان ${PrayerTimesCalculator.labelAr(p)}';
+      final alarm = Alarm(
+        id: alarmId,
+        ownerId: uid,
+        title: titleAr,
+        notes: city.nameAr,
+        startAtUtc: target.toUtc(),
+        creatorTimezoneId: 'Africa/Cairo',
+        repeatRule: const RepeatRule(frequency: RepeatFrequency.daily),
+        snoozeConfig: SnoozeConfig(
+          snoozeDurationMinutes: 5,
+          maxSnoozeCount: 1,
+          ringDurationSeconds: _prayerTakbirOnly ? 12 : 0,
+          categoryTag: 'worship',
+        ),
+        ringtoneUri: _prayerTakbirOnly
+            ? 'adhan_takbir'
+            : ref.read(defaultRingtoneUriProvider),
+        volume: 0.9,
+        gradualVolume: false,
+        vibrate: true,
+        ringOnVibrateSilent: true,
+        type: AlarmType.personal,
+        state: AlarmState.upcoming,
+        isEnabled: true,
+        updatedAtUtc: DateTime.now().toUtc(),
+      );
+      await repo.saveAlarm(alarm, syncToRemote: false);
+      scheduled++;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Updated $scheduled prayer alerts for ${city.nameEn} ✓',
+              'تم تحديث وجدولة $scheduled تنبيه صلاة لمنطقة ${city.nameAr} ✓',
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _initOfflineStatus() async {
@@ -532,6 +641,168 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                 }
               },
             ),
+          ),
+
+          // Prayer Alerts & Adhan Takbir Section (Egypt Regions + Per-Prayer Toggles)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.mosque_rounded,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  context.tr(
+                    'Prayer Alerts & Adhan Takbir (Egypt)',
+                    'مواقيت الصلاة وتكبيرة الأذان (مصر)',
+                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          Builder(
+            builder: (context) {
+              final city = PrayerTimesCalculator.cityById(_prayerCityId);
+              final todayPrayerTimes = PrayerTimesCalculator.computeForDate(
+                DateTime.now(),
+                city: city,
+                manualOffsetMinutes: _prayerOffsetMinutes,
+              );
+              final timeFmt = DateFormat(use24h ? 'HH:mm' : 'hh:mm a');
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: _prayerCityId,
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Region / Governorate (Egypt)',
+                            'المنطقة / المحافظة (لحساب المواقيت)',
+                          ),
+                          prefixIcon: const Icon(Icons.location_on_outlined),
+                        ),
+                        items: PrayerTimesCalculator.cities
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c.id,
+                                child: Text(context.isAr ? c.nameAr : c.nameEn),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _prayerCityId = v);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(Icons.tune_rounded, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.tr(
+                                'Manual Time Adjustment',
+                                'تعديل المواقيت يدوياً (بالدقائق)',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Text(
+                            _prayerOffsetMinutes == 0
+                                ? '0'
+                                : (_prayerOffsetMinutes > 0
+                                    ? '+$_prayerOffsetMinutes'
+                                    : '$_prayerOffsetMinutes'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: _prayerOffsetMinutes.toDouble().clamp(-15, 15),
+                        min: -15,
+                        max: 15,
+                        divisions: 30,
+                        onChanged: (v) =>
+                            setState(() => _prayerOffsetMinutes = v.round()),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.volume_up_rounded),
+                        title: Text(
+                          context.tr(
+                            'Adhan Takbir Only ("Allahu Akbar")',
+                            'سماع تكبيرة الأذان فقط («الله أكبر، الله أكبر»)',
+                          ),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          context.tr(
+                            'Plays only the Takbir at prayer time instead of a full alarm siren',
+                            'ينطق تكبيرة الأذان بهدوء فقط عند حلول الصلاة بدلاً من جرس المنبّه',
+                          ),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        value: _prayerTakbirOnly,
+                        onChanged: (v) => setState(() => _prayerTakbirOnly = v),
+                      ),
+                      const Divider(height: 12),
+                      Text(
+                        context.tr(
+                          'Enable / Disable Specific Prayers:',
+                          'تفعيل أو إلغاء تنبيه صلوات معينة:',
+                        ),
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final p in const [
+                        PrayerName.fajr,
+                        PrayerName.dhuhr,
+                        PrayerName.asr,
+                        PrayerName.maghrib,
+                        PrayerName.isha,
+                      ])
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            context.isAr
+                                ? PrayerTimesCalculator.labelAr(p)
+                                : PrayerTimesCalculator.labelEn(p),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(timeFmt.format(todayPrayerTimes[p]!)),
+                          value: _enabledPrayers[p] ?? true,
+                          onChanged: (v) => setState(() => _enabledPrayers[p] = v),
+                        ),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _applyPrayerAlerts,
+                        icon: const Icon(Icons.check_circle_outline_rounded),
+                        label: Text(
+                          context.tr(
+                            'Apply & Schedule Prayer Alerts',
+                            'تطبيق وتحديث تنبيهات الصلاة الآن',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
           // Appearance & Language Section (organized cleanly in one modern card)
