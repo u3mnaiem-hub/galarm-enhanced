@@ -293,6 +293,15 @@ class MainActivity : FlutterActivity() {
                         showStatusNotification(title, body, notifId)
                         result.success(true)
                     }
+                    "setWidgetOpacity" -> {
+                        val opacity = (call.argument<Number>("opacity"))?.toFloat()?.coerceIn(0f, 1f) ?: 0.75f
+                        getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
+                            .edit()
+                            .putFloat("widget_opacity", opacity)
+                            .apply()
+                        U3mAlarmWidgetProvider.updateAllWidgets(this)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

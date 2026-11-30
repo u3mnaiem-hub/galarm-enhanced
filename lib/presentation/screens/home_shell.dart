@@ -357,7 +357,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       floatingActionButton: _index == 0
           ? Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _buildRedMicButton(context),
                 const SizedBox(height: 14),

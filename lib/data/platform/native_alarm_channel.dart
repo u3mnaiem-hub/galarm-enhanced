@@ -73,6 +73,12 @@ class NativeAlarmChannel {
     } catch (_) {}
   }
 
+  Future<void> setWidgetOpacity(double opacity) async {
+    try {
+      await _channel.invokeMethod('setWidgetOpacity', {'opacity': opacity});
+    } catch (_) {}
+  }
+
   Future<List<Map<String, dynamic>>> consumeHistoryEvents() async {
     try {
       final raw = await _channel.invokeMethod<String>('consumeHistoryEvents');

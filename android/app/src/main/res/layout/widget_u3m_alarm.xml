@@ -1,70 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="12dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
 
     <LinearLayout
         android:id="@+id/widget_info_box"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="10dp">
 
-        <TextView
-            android:id="@+id/widget_header"
+        <TextClock
+            android:id="@+id/widget_device_clock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="منبه U3M"
-            android:textColor="#FDE047"
+            android:format12Hour="hh:mm a"
+            android:format24Hour="HH:mm"
+            android:shadowColor="#AA000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="4"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextClock
+            android:id="@+id/widget_device_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:format12Hour="EEE, d MMM"
+            android:format24Hour="EEE, d MMM"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:textColor="#DBEAFE"
             android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="--:--"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_title"
+            android:id="@+id/widget_next_alarm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#33FFFFFF"
             android:ellipsize="end"
+            android:gravity="center"
             android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp"
             android:text="لا يوجد منبه قادم"
-            android:textColor="#E2E8F0"
-            android:textSize="13sp"
+            android:textColor="#FDE047"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:text=""
-            android:textColor="#93C5FD"
-            android:textSize="11sp" />
+        <ImageButton
+            android:id="@+id/widget_mic_btn"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/widget_mic_bg"
+            android:contentDescription="Voice Alarm"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_btn_speak_now"
+            android:tint="#FFFFFF" />
+
     </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/widget_mic_btn"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
-        android:layout_marginStart="10dp"
-        android:background="@drawable/widget_mic_bg"
-        android:contentDescription="Voice Alarm"
-        android:padding="12dp"
-        android:scaleType="centerInside"
-        android:src="@android:drawable/ic_btn_speak_now"
-        android:tint="#FFFFFF" />
-
-</LinearLayout>
+</FrameLayout>

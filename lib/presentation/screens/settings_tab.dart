@@ -364,6 +364,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final offlineVoiceMode = ref.watch(offlineVoiceModeProvider);
     final micOpacity = ref.watch(micButtonOpacityProvider);
     final micBlinkCount = ref.watch(micButtonBlinkCountProvider);
+    final widgetOpacity = ref.watch(widgetOpacityProvider);
     final vacationMode = ref.watch(vacationModeProvider);
     final currentUid = ref.watch(currentUserIdProvider);
     final currentPhone = ref.watch(currentUserPhoneProvider);
@@ -721,6 +722,52 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ref.read(use24HourFormatProvider.notifier).state = v;
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('use_24h_format', v);
+                  },
+                ),
+                const Divider(height: 1),
+                // Home Screen Widget Transparency Control
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.widgets_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Home Widget Background Opacity',
+                            'شفافية خلفية ويدجت الساعة والمنبّه',
+                          ),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${(widgetOpacity * 100).round()}%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Slider(
+                  value: widgetOpacity.clamp(0.0, 1.0),
+                  min: 0.0,
+                  max: 1.0,
+                  divisions: 20,
+                  onChanged: (val) async {
+                    ref.read(widgetOpacityProvider.notifier).state = val;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setDouble('widget_opacity', val);
+                    await native.setWidgetOpacity(val);
                   },
                 ),
               ],

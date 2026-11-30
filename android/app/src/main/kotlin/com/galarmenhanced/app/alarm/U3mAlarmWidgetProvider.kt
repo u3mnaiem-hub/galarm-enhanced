@@ -48,21 +48,23 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_u3m_alarm)
 
+            // Apply user-configured background opacity (0.0 .. 1.0)
+            val prefs = context.getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
+            val opacity = prefs.getFloat("widget_opacity", 0.75f).coerceIn(0.0f, 1.0f)
+            val alphaInt = (opacity * 255f).toInt().coerceIn(0, 255)
+            views.setInt(R.id.widget_bg_image, "setImageAlpha", alphaInt)
+
             val next = findNextUpcomingAlarm(context)
             if (next != null) {
                 val triggerAt = next.optLong("triggerAtMillis", 0L)
                 val title = next.optString("title", "منبه").ifBlank { "منبه" }
                 val fmt = SimpleDateFormat("hh:mm a", Locale.getDefault())
-                views.setTextViewText(R.id.widget_time, fmt.format(Date(triggerAt)))
-                views.setTextViewText(R.id.widget_title, title)
-                views.setTextViewText(R.id.widget_countdown, formatCountdown(triggerAt))
+                views.setTextViewText(R.id.widget_next_alarm, "${fmt.format(Date(triggerAt))} • $title")
             } else {
-                views.setTextViewText(R.id.widget_time, "--:--")
-                views.setTextViewText(R.id.widget_title, "لا يوجد منبه قادم")
-                views.setTextViewText(R.id.widget_countdown, "اضغط المايك لإضافة منبه صوتي")
+                views.setTextViewText(R.id.widget_next_alarm, "لا يوجد منبه قادم")
             }
 
-            // Tap info box -> open app
+            // Tap widget body -> open app
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
@@ -108,19 +110,6 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
                 }
             }
             return best
-        }
-
-        private fun formatCountdown(triggerAtMillis: Long): String {
-            val diffMin = ((triggerAtMillis - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1L)
-            val days = diffMin / (60 * 24)
-            val hours = (diffMin % (60 * 24)) / 60
-            val mins = diffMin % 60
-            return when {
-                days > 0 -> "يرن بعد $days يوم و $hours ساعة"
-                hours > 0 && mins > 0 -> "يرن بعد $hours ساعة و $mins دقيقة"
-                hours > 0 -> "يرن بعد $hours ساعة"
-                else -> "يرن بعد $mins دقيقة"
-            }
         }
     }
 }

@@ -21,11 +21,83 @@ class HelpScreen extends ConsumerWidget {
           'Personal Alarm: Rings only on your own phone.',
           'Buddy Alarm: Set an alarm for a friend. It stays visible in your list so you can track, edit, or delete it, and rings ONLY on your buddy’s phone.',
           'Group Alarm: Rings on your phone AND on all group members’ phones at the exact same time.',
+          'Instant Reaction Alerts: When a buddy stops, snoozes, or misses an alarm, you receive an immediate heads-up notification and status entry.',
         ],
         pointsAr: const [
           'منبّه شخصي: يرن على هاتفك أنت فقط.',
           'منبّه صديق: تضبطه لصديقك فيظهر في قائمتك لمتابعته أو تعديله أو حذفه، ويرن على هاتف صديقك فقط.',
           'منبّه مجموعة: يرن على هاتفك وعلى هواتف جميع أعضاء المجموعة في نفس الوقت.',
+          'تنبيهات رد فعل الصديق الفورية: بمجرد أن يوقف الصديق المنبّه أو يضغط غفوة أو يفوته، يصلك إشعار منبثق فوري بالإضافة لشاشة الإشعارات.',
+        ],
+      ),
+      _HelpSectionData(
+        icon: Icons.widgets_rounded,
+        color: const Color(0xFF0EA5E9),
+        titleEn: 'Square Transparent Home Screen Widget',
+        titleAr: 'ويدجت الساعة والمنبّه المربّعة الشفافة',
+        pointsEn: const [
+          'Add the square U3m Alarm widget to your phone home screen (long-press home screen → Widgets → U3m Alarm).',
+          'Displays your live device clock & date (replacing the stock clock widget), a compact next-alarm line, and a red Mic button for instant voice alarms.',
+          'Adjust the widget background opacity (0%–100%) anytime from Settings → Appearance & Language.',
+        ],
+        pointsAr: const [
+          'أضف ويدجت U3m Alarm المربّعة على الشاشة الرئيسية للموبايل (اضغط مطوّلاً على الشاشة الرئيسية ← Widgets ← U3m Alarm).',
+          'تعرض ساعة وتاريخ الجهاز بشكل حي (لتستغني عن ويدجت الساعة الأصلي) مع سطر صغير للمنبّه القادم وزر مايك أحمر للتسجيل الصوتي المباشر.',
+          'يمكنك التحكم في درجة شفافية خلفية الويدجت (من 0% إلى 100%) من الإعدادات ← المظهر واللغة والألوان.',
+        ],
+      ),
+      _HelpSectionData(
+        icon: Icons.psychology_rounded,
+        color: const Color(0xFFD97706),
+        titleEn: 'Wake-up Challenges, Hardware Silence & Pre-Alarm',
+        titleAr: 'تحدّي الاستيقاظ، الإسكات بالأزرار والتذكير المبكر',
+        pointsEn: const [
+          'Hardware Key Silence: Press Volume Down or Power button while ringing to immediately silence/stop a regular alarm.',
+          'Wake-up Challenge: For heavy sleepers, choose "Math Problem" or "Shake Phone" (8 shakes) in the alarm editor — the alarm cannot be dismissed until solved.',
+          'Pre-Alarm Early Reminder: Receive a gentle quiet notification 5, 10, 15, or 30 minutes before the main alarm rings.',
+        ],
+        pointsAr: const [
+          'الإسكات بالأزرار: عند رنين أي منبّه عادي يمكنك إسكاته فوراً بالضغط على زر خفض الصوت (Volume Down) أو زر الشاشة (Power).',
+          'تحدّي الاستيقاظ: للنوم الثقيل يمكنك اختيار «مسألة حسابية» أو «هزّ الهاتف» (8 هزّات) من شاشة المنبّه، ولن يُغلق المنبّه إلا بعد إتمام التحدّي.',
+          'التذكير المبكر (Pre-Alarm): إشعار هادئ قبل موعد المنبّه الرئيسي بـ 5 أو 10 أو 15 أو 30 دقيقة.',
+        ],
+      ),
+      _HelpSectionData(
+        icon: Icons.touch_app_rounded,
+        color: const Color(0xFF059669),
+        titleEn: 'Alarm Card Actions, Tags, Search & Vacation Mode',
+        titleAr: 'التحكم في كارت المنبّه، الأوسمة، البحث ووضع الإجازة',
+        pointsEn: const [
+          'Tap any alarm card directly to edit it.',
+          'Done (✓): Marks the current occurrence as completed in History, turns off one-time alarms, or skips today’s ring on recurring alarms.',
+          '+15m Delay & Skip Next: Delay any active alarm by 15 minutes before it rings, or skip only the next occurrence of a recurring alarm.',
+          'Category Tags & Search: Organize alarms with tags (Medicine, Work, Worship, Appointments) and search instantly using the 🔍 icon.',
+          'Vacation Mode: Pause all enabled alarms in 1 tap from Settings and resume them all together when you return.',
+        ],
+        pointsAr: const [
+          'لتعديل أي منبّه اضغط مباشرة على كارت المنبّه نفسه.',
+          'زر «تم» (✓): يسجّل إنجاز المهمة في السجل، يُغلق منبّه المرة الواحدة، أو يتخطى رنّة اليوم في المنبّه المتكرر مع إبقائه مفعّلاً للموعد القادم.',
+          'تأجيل سريع (+15د) وتخطي القادم (تخطي): لتأجيل أي منبّه 15 دقيقة بضغطة واحدة، أو تخطي الموعد القادم فقط في المنبّهات المتكررة.',
+          'الأوسمة والبحث السريع: صنّف منبّهاتك (دواء، عمل، عبادات، مواعيد) وابحث فوراً بالاسم أو الملاحظة من أيقونة البحث 🔍 بالأعلى.',
+          'وضع الإجازة: أوقف جميع المنبّهات المفعّلة مؤقتاً بضغطة واحدة من الإعدادات ثم استأنفها جميعاً عند العودة.',
+        ],
+      ),
+      _HelpSectionData(
+        icon: Icons.mic_rounded,
+        color: const Color(0xFFDC2626),
+        titleEn: 'Voice Assistant, Red Mic Button & Offline Mode',
+        titleAr: 'المساعد الصوتي، زر المايك الأحمر والوضع الأوفلاين',
+        pointsEn: const [
+          'Tap the large red circular Mic button and speak naturally in Arabic or English in any word order (e.g., "فكرني اخذ الدواء كمان ساعه" or "فكرني الساعة 8 اخذ الدواء").',
+          'Trigger words and times are automatically cleaned so only the pure task title appears.',
+          'Customize the red Mic button opacity and startup blink count in Settings → Voice Assistant.',
+          'Install Arabic Speech Voice (TTS) or Offline Voice Mode from Settings.',
+        ],
+        pointsAr: const [
+          'اضغط على زر المايك الأحمر الدائري وتحدث بطبيعتك بأي ترتيب (مثل: «فكرني اخذ الدواء كمان ساعه» أو «فكرني الساعة 8 اخذ الدواء»).',
+          'يقوم التطبيق تلقائياً بإزالة كلمة «فكرني» وموعد المنبّه ليظهر اسم المهمة الصافي فقط (مثل: «اخذ الدواء»).',
+          'يمكنك التحكم في شفافية زر المايك الدائري وعدد مرات وميضه عند فتح التطبيق من الإعدادات.',
+          'يمكنك تثبيت صوت النطق العربي (TTS) أو تفعيل الوضع الأوفلاين من الإعدادات للعمل بدون إنترنت.',
         ],
       ),
       _HelpSectionData(
@@ -35,119 +107,45 @@ class HelpScreen extends ConsumerWidget {
         titleAr: 'الأصدقاء والمجموعات والمشاركة',
         pointsEn: const [
           'Register your phone number in Settings (free and instant, no SMS required) so friends can send you alarms.',
-          'Use the Buddies tab to save friends from your contacts or manually by name and phone number.',
-          'Use the Groups tab to create independent groups with multiple members for shared reminders and wake-up calls.',
-          'Shared alarms automatically sync in the background even when the phone is locked.',
+          'Add friends from contacts or manually in the Buddies tab, and build independent groups in the Groups tab.',
+          'Use the Chat button on Buddy/Group alarms to exchange live messages.',
         ],
         pointsAr: const [
           'سجّل رقم هاتفك من الإعدادات (مجاني وفوري بدون رسائل SMS) ليتمكن أصدقاؤك من إرسال منبّهات لك.',
-          'من تبويب «الأصدقاء» يمكنك إضافة أصدقائك من جهات الاتصال أو يدوياً بالاسم ورقم الهاتف.',
-          'من تبويب «المجموعات» يمكنك إنشاء مجموعات مستقلة وإضافة أعضائها لضبط منبّهات جماعية.',
-          'تتم مزامنة المنبّهات المشتركة تلقائياً في الخلفية حتى مع قفل الشاشة.',
-        ],
-      ),
-      _HelpSectionData(
-        icon: Icons.touch_app_rounded,
-        color: const Color(0xFF059669),
-        titleEn: 'Alarm Card Buttons & "Done" Button',
-        titleAr: 'أزرار بطاقة المنبّه وفائدة زر «تم»',
-        pointsEn: const [
-          'Toggle Switch: Quickly turn any alarm ON or OFF.',
-          'Edit / Delete: Modify time, ringtone, repeat rules, or remove the alarm.',
-          'History: View a log of completed (Done) and missed occurrences with timestamps.',
-          'Chat (Buddy/Group): Exchange quick messages related to a shared alarm.',
-          'Done (✓): Marks the current occurrence as completed in History, stops ringing/snooze, turns off one-time alarms, or skips today’s ring on recurring alarms while keeping the next occurrence active.',
-        ],
-        pointsAr: const [
-          'مفتاح التفعيل: لتشغيل أو إيقاف المنبّه بلمسة واحدة.',
-          'تعديل / حذف: لتغيير الوقت أو النغمة أو التكرار أو حذف المنبّه.',
-          'السجل (History): لعرض سجل المواعيد التي تم إنجازها أو التي فاتت بالتاريخ والوقت.',
-          'محادثة (Chat): تظهر في منبّهات الأصدقاء والمجموعات لتبادل الرسائل حول المنبّه.',
-          'زر «تم» (✓): يسجّل إنجاز المهمة في السجل، يوقف الرنين أو الغفوة، ويُغلق منبّه المرة الواحدة، أو يتخطى رنّة اليوم في المنبّه المتكرر مع إبقائه مفعّلاً للموعد القادم تلقائياً.',
-        ],
-      ),
-      _HelpSectionData(
-        icon: Icons.repeat_rounded,
-        color: const Color(0xFF0284C7),
-        titleEn: 'Flexible & Custom Repeat Rules',
-        titleAr: 'خيارات التكرار المرنة والمخصصة',
-        pointsEn: const [
-          'Supports One-time, Hourly, Daily, Weekly (pick specific weekdays), Monthly, and Yearly alarms.',
-          'Custom Repeat: Set intervals like every 2 days, every 3 hours, last day of every month, or the 2nd Saturday of every month.',
-          'Missing one occurrence of a recurring alarm never blocks future repetitions.',
-        ],
-        pointsAr: const [
-          'يدعم التكرار لمرة واحدة، كل ساعة، يومياً، أسبوعياً (باختيار أيام محددة)، شهرياً، وسنوياً.',
-          'التكرار المخصص: مثل كل يومين، كل 3 ساعات، آخر يوم في الشهر، أو ثاني سبت من كل شهر.',
-          'إذا فاتك موعد في منبّه متكرر، فلن يمنع ذلك رنين المواعيد القادمة.',
-        ],
-      ),
-      _HelpSectionData(
-        icon: Icons.mic_rounded,
-        color: const Color(0xFFEA580C),
-        titleEn: 'Voice Assistant & Offline Voice Mode',
-        titleAr: 'المساعد الصوتي والوضع الأوفلاين',
-        pointsEn: const [
-          'Tap the microphone button on the Alarms screen and speak naturally in Arabic or English (e.g., "Wake me up tomorrow at 7 AM" or "صحيني بكرة الساعة 7 الصبح").',
-          'Enable "Skip Voice Confirmation" in Settings to save voice alarms immediately.',
-          'Offline Mode in Settings lets you download an offline speech engine so voice alarms work even without internet.',
-        ],
-        pointsAr: const [
-          'اضغط على زر الميكروفون في شاشة المنبهات وتحدث بشكل طبيعي بالعامية المصرية أو العربية أو الإنجليزية (مثل: «صحيني بكرة الساعة 7 الصبح» أو «فكرني بالدواء كل يوم الساعة 8 بالليل»).',
-          'يمكنك تفعيل «حفظ المنبّه الصوتي مباشرة بدون تأكيد» من الإعدادات للسرعة.',
-          'الوضع الأوفلاين في الإعدادات يتيح لك تحميل محرك التعرف الصوتي للعمل بدون إنترنت.',
+          'أضف أصدقاءك من جهات الاتصال أو يدوياً في تبويب «الأصدقاء»، وأنشئ مجموعات مستقلة في تبويب «المجموعات».',
+          'استخدم زر «محادثة» داخل منبّهات الأصدقاء والمجموعات للتواصل المباشر حول المنبّه.',
         ],
       ),
       _HelpSectionData(
         icon: Icons.palette_rounded,
         color: const Color(0xFFE11D48),
-        titleEn: 'Themes, Ringtones & Snooze Customization',
-        titleAr: 'الثيمات والألوان والنغمات والغفوة',
+        titleEn: 'Themes, Ringtones & Backup/Restore',
+        titleAr: 'الثيمات، النغمات والنسخ الاحتياطي',
         pointsEn: const [
-          'Color Themes & Dark Mode: Switch between Light, Dark, or System mode and pick your favorite color theme in Settings.',
-          'Main Ringtone: Set one custom audio file from your phone as the default for all new alarms, or override per alarm.',
-          'Audio Options: Supports gradual volume ramp-up, vibration, and ringing even when the phone is on silent/vibrate.',
-          'Snooze: Customize snooze duration, max snooze count, and auto-snooze ring duration.',
+          'Choose Light/Dark/System mode, Arabic/English language, and 10 color themes (6 rich + 4 light pastel themes).',
+          'Set a Main Default Ringtone from your phone or a custom ringtone per alarm.',
+          'Backup & Restore saves all alarms, buddies, groups, and default/custom ringtones — and automatically falls back to your phone’s default notification tone with a warning if a custom audio file is missing.',
         ],
         pointsAr: const [
-          'ثيمات الألوان والوضع الليلي: يمكنك اختيار الوضع الفاتح أو الداكن أو حسب النظام، وتغيير لون ثيم التطبيق بالكامل من الإعدادات.',
-          'النغمة الرئيسية: اختر ملفاً صوتياً من هاتفك ليكون النغمة الافتراضية لكل المنبهات الجديدة، أو خصص نغمة مختلفة لكل منبّه.',
-          'خيارات الصوت: يدعم رفع الصوت التدريجي، الاهتزاز، والرنين حتى لو كان الهاتف في الوضع الصامت.',
-          'الغفوة (Snooze): تحكّم في مدة الغفوة وعدد مرات التكرار ومدة الرنين التلقائي.',
-        ],
-      ),
-      _HelpSectionData(
-        icon: Icons.backup_rounded,
-        color: const Color(0xFF0D9488),
-        titleEn: 'Backup & Restore',
-        titleAr: 'النسخ الاحتياطي والاستعادة',
-        pointsEn: const [
-          'Save a complete JSON backup (all alarms, buddies, and groups) directly to your Downloads folder or any chosen folder.',
-          'Share your backup outside the phone via WhatsApp, Telegram, Google Drive, or Email.',
-          'Restore all your alarms and lists anytime from a saved backup file.',
-        ],
-        pointsAr: const [
-          'احفظ نسخة احتياطية كاملة (كل المنبّهات والأصدقاء والمجموعات) في مجلد التنزيلات أو أي مجلد تختاره.',
-          'شارك النسخة الاحتياطية خارج الهاتف عبر واتساب أو تيليجرام أو جوجل درايف أو الإيميل.',
-          'استعد جميع منبّهاتك وقوائمك في أي وقت بضغطة زر من ملف النسخة المحفوظ.',
+          'اختر الوضع الفاتح/الداكن/النظام، واللغة، ومن بين 10 ثيمات ألوان (6 ألوان قوية + 4 ثيمات فاتحة هادئة).',
+          'اختر نغمة رئيسية من ملفات هاتفك أو نغمة مخصصة لكل منبّه مع رفع الصوت التدريجي والغفوة.',
+          'النسخ الاحتياطي يحفظ جميع المنبّهات والأصدقاء والمجموعات والنغمة الافتراضية والنغمات المخصصة؛ وعند الاستعادة ينبّهك لو لم يجد نغمة مخصصة ويشغّل نغمة إشعارات الهاتف الافتراضية بدلاً منها.',
         ],
       ),
       _HelpSectionData(
         icon: Icons.battery_saver_rounded,
-        color: const Color(0xFFD97706),
+        color: const Color(0xFF0D9488),
         titleEn: 'Reliability Tips (Samsung, Xiaomi, Oppo, Huawei)',
-        titleAr: 'نصائح لضمان رنين المنبّه دائماً',
+        titleAr: 'نصائح لضمان رنين المنبّهات دائماً',
         pointsEn: const [
-          'Allow Notifications and Exact Alarms permissions for U3m Alarm.',
-          'Disable Battery Optimization (set Battery to "Unrestricted") so Android does not put the app to sleep.',
-          'Samsung: Add U3m Alarm to "Never sleeping apps" in Device Care.',
-          'Xiaomi / Oppo / Huawei: Enable Autostart and Background Activity in App Info.',
+          'Enable Full-Screen Alerts & Appear on Top permissions so alarms open full-screen over the lock screen.',
+          'Set Battery usage to "Unrestricted" and add U3m Alarm to "Never sleeping apps" on Samsung.',
+          'On Xiaomi / Oppo / Huawei, enable Autostart and Background Activity.',
         ],
         pointsAr: const [
-          'تأكد من السماح بأذونات الإشعارات والمنبّهات الدقيقة لتطبيق U3m Alarm.',
-          'اضبط استخدام البطارية للتطبيق على «غير مقيد / بدون قيود» حتى لا يوقفه النظام أثناء قفل الشاشة.',
-          'سامسونج: أضف U3m Alarm إلى «التطبيقات التي لا تنام أبداً» من العناية بالجهاز.',
-          'شاومي / أوبو / هواوي: فعّل «التشغيل التلقائي» و«النشاط في الخلفية» من معلومات التطبيق.',
+          'فعّل إذن «إشعارات ملء الشاشة» و«الظهور فوق التطبيقات» لتفتح شاشة المنبّه الكاملة فوق القفل دائماً.',
+          'اضبط البطارية على «غير مقيد» وأضف U3m Alarm إلى «التطبيقات التي لا تنام أبداً» في هواتف سامسونج.',
+          'في شاومي وأوبو وهواوي: فعّل «التشغيل التلقائي» و«النشاط في الخلفية».',
         ],
       ),
     ];
@@ -159,16 +157,12 @@ class HelpScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
         children: [
-          // Header banner
           Container(
             padding: const EdgeInsets.all(16),
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  cs.primary,
-                  cs.secondary,
-                ],
+                colors: [cs.primary, cs.secondary],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
@@ -226,16 +220,12 @@ class HelpScreen extends ConsumerWidget {
               ],
             ),
           ),
-
-          // Expandable feature cards
           for (int i = 0; i < sections.length; i++)
             _HelpSectionCard(
               data: sections[i],
               initiallyExpanded: i == 0,
             ),
-
           const SizedBox(height: 8),
-          // Quick action button for battery optimization
           Card(
             child: ListTile(
               leading: Icon(Icons.bolt_rounded, color: cs.primary),

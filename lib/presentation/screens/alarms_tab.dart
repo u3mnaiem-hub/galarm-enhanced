@@ -834,25 +834,6 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             ),
                                           ),
                                         ),
-                                      if (alarm.isEnabled && nextUtc.isAfter(DateTime.now().toUtc()))
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: cs.primary.withOpacity(0.12),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            _formatCountdown(context, nextUtc),
-                                            style: TextStyle(
-                                              color: cs.primary,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
                                       if (alarm.snoozeConfig.categoryTag.isNotEmpty)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
