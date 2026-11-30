@@ -26,6 +26,7 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <package android:name="com.masrofy.app" />
     </queries>
 
     <application
@@ -83,6 +84,7 @@
             android:label="U3m Alarm">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.galarmenhanced.app.ACTION_OPEN_MASROFY" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

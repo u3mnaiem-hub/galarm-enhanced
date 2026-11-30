@@ -18,7 +18,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:padding="8dp">
 
         <TextClock
             android:id="@+id/widget_device_clock"
@@ -31,7 +31,7 @@
             android:shadowDy="2"
             android:shadowRadius="4"
             android:textColor="#FFFFFF"
-            android:textSize="26sp"
+            android:textSize="25sp"
             android:textStyle="bold" />
 
         <TextClock
@@ -46,38 +46,92 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#DBEAFE"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_next_alarm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="5dp"
             android:background="#33FFFFFF"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
             android:paddingStart="6dp"
-            android:paddingTop="3dp"
+            android:paddingTop="2dp"
             android:paddingEnd="6dp"
-            android:paddingBottom="3dp"
+            android:paddingBottom="2dp"
             android:text="لا يوجد منبه قادم"
             android:textColor="#FDE047"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
-        <ImageButton
-            android:id="@+id/widget_mic_btn"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/widget_mic_bg"
-            android:contentDescription="Voice Alarm"
-            android:padding="10dp"
-            android:scaleType="centerInside"
-            android:src="@android:drawable/ic_btn_speak_now"
-            android:tint="#FFFFFF" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- U3m Alarm Red Circular Mic -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/widget_mic_btn"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/widget_mic_bg"
+                    android:contentDescription="U3m Voice Alarm"
+                    android:padding="9dp"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_btn_speak_now"
+                    android:tint="#FFFFFF" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="منبه"
+                    android:textColor="#FECACA"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Masrofy Emerald Rounded-Square Mic -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/widget_masrofy_btn"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/widget_masrofy_mic_bg"
+                    android:contentDescription="Masrofy Voice Expense"
+                    android:padding="9dp"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_btn_speak_now"
+                    android:tint="#FDE047" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="مصروفي"
+                    android:textColor="#A7F3D0"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </LinearLayout>
 
     </LinearLayout>
 

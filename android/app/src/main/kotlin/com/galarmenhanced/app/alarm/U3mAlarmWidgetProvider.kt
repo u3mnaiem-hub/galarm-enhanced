@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import android.widget.Toast
 import com.galarmenhanced.app.MainActivity
 import com.galarmenhanced.app.R
 import org.json.JSONObject
@@ -15,6 +16,27 @@ import java.util.Date
 import java.util.Locale
 
 class U3mAlarmWidgetProvider : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_OPEN_MASROFY) {
+            try {
+                val launch = context.packageManager.getLaunchIntentForPackage("com.masrofy.app")
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    launch.putExtra("open_voice_expense", true)
+                    context.startActivity(launch)
+                } else {
+                    Toast.makeText(
+                        context,
+                        "تطبيق مصروفي غير مثبّت على هذا الهاتف",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
 
     override fun onUpdate(
         context: Context,
@@ -27,6 +49,8 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION_OPEN_MASROFY = "com.galarmenhanced.app.ACTION_OPEN_MASROFY"
+
         fun updateAllWidgets(context: Context) {
             try {
                 val mgr = AppWidgetManager.getInstance(context)
@@ -88,6 +112,18 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_mic_btn, openVoicePi)
+
+            // Tap emerald rounded-square Masrofy button -> launch Masrofy (com.masrofy.app)
+            val masrofyIntent = Intent(context, U3mAlarmWidgetProvider::class.java).apply {
+                action = ACTION_OPEN_MASROFY
+            }
+            val masrofyPi = PendingIntent.getBroadcast(
+                context,
+                5103,
+                masrofyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_masrofy_btn, masrofyPi)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
