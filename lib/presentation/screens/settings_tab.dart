@@ -40,10 +40,17 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   int _voskProgress = 0;
   String? _offlineProgressMsg;
 
-  // Prayer alerts & Adhan Takbir state (Egypt regions + per-prayer toggles)
+  // Prayer alerts & Adhan sound state (Egypt regions + 4 bundled Adhan sounds + per-prayer toggles)
   String _prayerCityId = 'cairo';
   int _prayerOffsetMinutes = 0;
-  bool _prayerTakbirOnly = true;
+  String _selectedAdhanSound = 'adhan_1';
+  String? _previewingAdhanKey;
+  static const List<Map<String, String>> _adhanSoundOptions = [
+    {'key': 'adhan_1', 'ar': 'صوت الأذان 1', 'en': 'Adhan Sound 1'},
+    {'key': 'adhan_2', 'ar': 'صوت الأذان 2', 'en': 'Adhan Sound 2'},
+    {'key': 'adhan_3', 'ar': 'صوت الأذان 3', 'en': 'Adhan Sound 3'},
+    {'key': 'adhan_4', 'ar': 'صوت الأذان 4', 'en': 'Adhan Sound 4'},
+  ];
   final Map<PrayerName, bool> _enabledPrayers = {
     PrayerName.fajr: true,
     PrayerName.dhuhr: true,
@@ -62,21 +69,38 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   Future<void> _loadPrayerSettings() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    final savedSound = prefs.getString('prayer_adhan_sound') ?? 'adhan_1';
     setState(() {
       _prayerCityId = prefs.getString('prayer_city_id') ?? 'cairo';
       _prayerOffsetMinutes = prefs.getInt('prayer_offset_min') ?? 0;
-      _prayerTakbirOnly = prefs.getBool('prayer_takbir_only') ?? true;
+      _selectedAdhanSound = const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
+              .contains(savedSound)
+          ? savedSound
+          : 'adhan_1';
       for (final p in _enabledPrayers.keys) {
         _enabledPrayers[p] = prefs.getBool('prayer_enabled_${p.name}') ?? true;
       }
     });
   }
 
+  Future<void> _togglePreviewAdhan(String soundKey) async {
+    final native = ref.read(nativeAlarmChannelProvider);
+    if (_previewingAdhanKey == soundKey) {
+      await native.stopAdhanPreview();
+      if (mounted) setState(() => _previewingAdhanKey = null);
+      return;
+    }
+    final ok = await native.previewAdhanSound(soundKey);
+    if (mounted) {
+      setState(() => _previewingAdhanKey = ok ? soundKey : null);
+    }
+  }
+
   Future<void> _applyPrayerAlerts({bool showSnack = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_city_id', _prayerCityId);
     await prefs.setInt('prayer_offset_min', _prayerOffsetMinutes);
-    await prefs.setBool('prayer_takbir_only', _prayerTakbirOnly);
+    await prefs.setString('prayer_adhan_sound', _selectedAdhanSound);
     for (final entry in _enabledPrayers.entries) {
       await prefs.setBool('prayer_enabled_${entry.key.name}', entry.value);
     }
@@ -123,9 +147,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           ringDurationSeconds: 0,
           categoryTag: 'worship',
         ),
-        ringtoneUri: _prayerTakbirOnly
-            ? 'adhan_takbir'
-            : ref.read(defaultRingtoneUriProvider),
+        ringtoneUri: _selectedAdhanSound,
         volume: 1.0,
         gradualVolume: false,
         vibrate: true,
@@ -140,12 +162,16 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     }
 
     if (showSnack && mounted) {
+      final soundObj = _adhanSoundOptions.firstWhere(
+        (s) => s['key'] == _selectedAdhanSound,
+        orElse: () => _adhanSoundOptions.first,
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             context.tr(
-              'Updated $scheduled prayer alerts for ${city.nameEn} ✓',
-              'تم تحديث وجدولة $scheduled تنبيه صلاة لمنطقة ${city.nameAr} ✓',
+              'Scheduled $scheduled prayer alerts (${soundObj['en']}) for ${city.nameEn} ✓',
+              'تم تثبيت «${soundObj['ar']}» وجدولة $scheduled تنبيه صلاة لمنطقة ${city.nameAr} ✓',
             ),
           ),
         ),
@@ -201,6 +227,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   void dispose() {
     _voiceSub?.cancel();
     _previewPlayer.dispose();
+    ref.read(nativeAlarmChannelProvider).stopAdhanPreview();
     super.dispose();
   }
 
@@ -742,29 +769,81 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             setState(() => _prayerOffsetMinutes = v.round()),
                         onChangeEnd: (_) => _applyPrayerAlerts(showSnack: false),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(Icons.volume_up_rounded),
-                        title: Text(
-                          context.tr(
-                            'Adhan Takbir Only ("Allahu Akbar")',
-                            'سماع تكبيرة الأذان فقط («الله أكبر، الله أكبر»)',
-                          ),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      const Divider(height: 12),
+                      Text(
+                        context.tr(
+                          'Choose & Fix Adhan Sound:',
+                          'اختر صوت الأذان وثبّته للتنبيه (استمع ثم اختر):',
                         ),
-                        subtitle: Text(
-                          context.tr(
-                            'Plays only the Takbir at prayer time instead of a full alarm siren',
-                            'ينطق تكبيرة الأذان بهدوء فقط عند حلول الصلاة بدلاً من جرس المنبّه',
-                          ),
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        value: _prayerTakbirOnly,
-                        onChanged: (v) {
-                          setState(() => _prayerTakbirOnly = v);
-                          _applyPrayerAlerts(showSnack: false);
-                        },
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
+                      const SizedBox(height: 6),
+                      for (final opt in _adhanSoundOptions)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: _selectedAdhanSound == opt['key']
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer
+                                    .withOpacity(0.45)
+                                : null,
+                            border: Border.all(
+                              color: _selectedAdhanSound == opt['key']
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant
+                                      .withOpacity(0.6),
+                              width: _selectedAdhanSound == opt['key'] ? 1.4 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: RadioListTile<String>(
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  value: opt['key']!,
+                                  groupValue: _selectedAdhanSound,
+                                  title: Text(
+                                    context.isAr ? opt['ar']! : opt['en']!,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: _selectedAdhanSound == opt['key']
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                    ),
+                                  ),
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      setState(() => _selectedAdhanSound = v);
+                                      _applyPrayerAlerts(showSnack: true);
+                                    }
+                                  },
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: _previewingAdhanKey == opt['key']
+                                    ? context.tr('Stop', 'إيقاف')
+                                    : context.tr('Listen', 'استماع'),
+                                icon: Icon(
+                                  _previewingAdhanKey == opt['key']
+                                      ? Icons.stop_circle_rounded
+                                      : Icons.play_circle_fill_rounded,
+                                  color: _previewingAdhanKey == opt['key']
+                                      ? Colors.red
+                                      : Theme.of(context).colorScheme.primary,
+                                  size: 28,
+                                ),
+                                onPressed: () => _togglePreviewAdhan(opt['key']!),
+                              ),
+                            ],
+                          ),
+                        ),
                       const Divider(height: 12),
                       Text(
                         context.tr(
@@ -806,8 +885,8 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                               label: Text(
                                 context.tr(
-                                  'Apply & Schedule',
-                                  'تطبيق وجدولة الآن',
+                                  'Save & Schedule',
+                                  'تثبيت وجدولة الأذان',
                                 ),
                               ),
                             ),
@@ -817,11 +896,11 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             onPressed: () async {
                               await ref
                                   .read(nativeAlarmChannelProvider)
-                                  .testAdhanTakbir();
+                                  .testAdhanTakbir(soundKey: _selectedAdhanSound);
                             },
                             icon: const Icon(Icons.volume_up_rounded, size: 18),
                             label: Text(
-                              context.tr('Test Sound', 'تجربة الأذان'),
+                              context.tr('Test Alarm', 'تجربة التنبيه'),
                             ),
                           ),
                         ],

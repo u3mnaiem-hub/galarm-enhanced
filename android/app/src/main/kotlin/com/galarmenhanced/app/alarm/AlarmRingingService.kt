@@ -194,9 +194,9 @@ class AlarmRingingService : Service() {
         val speakTitleOnRing = payload.optBoolean("speakTitleOnRing", false)
 
         startForegroundWithNotification(title, notes, snoozeDurationMinutes, payloadRaw)
-        if (ringtoneUri == "adhan_takbir") {
+        if (isAdhanSoundUri(ringtoneUri)) {
             if (vibrate) startVibration()
-            playAdhanTakbirOnly(title, payload)
+            playAdhanSound(ringtoneUri, targetVolume, ringOnVibrateSilent, payload)
         } else {
             startAlarmAudio(ringtoneUri, targetVolume, gradualVolume, ringOnVibrateSilent)
             if (vibrate) startVibration()
@@ -242,8 +242,8 @@ class AlarmRingingService : Service() {
             }
         }
 
-        // Optional ring duration auto-snooze (skipped for adhan_takbir which auto-finishes cleanly)
-        if (ringDurationSeconds > 0 && ringtoneUri != "adhan_takbir") {
+        // Optional ring duration auto-snooze (skipped for Adhan sounds which auto-finish on completion)
+        if (ringDurationSeconds > 0 && !isAdhanSoundUri(ringtoneUri)) {
             handler.postDelayed({
                 val nextSnoozeCount = payload.optInt("currentSnoozeCount", 0) + 1
                 val maxSnoozeCount = payload.optInt("maxSnoozeCount", 3)
@@ -477,115 +477,78 @@ class AlarmRingingService : Service() {
         }
     }
 
+    private fun isAdhanSoundUri(uri: String): Boolean {
+        return uri == "adhan_takbir" ||
+            uri == "adhan_1" ||
+            uri == "adhan_2" ||
+            uri == "adhan_3" ||
+            uri == "adhan_4"
+    }
+
     /**
-     * Plays ONLY the opening Adhan Takbir ("اللهُ أكبرُ، اللهُ أكبر") loudly on the ALARM audio stream
-     * when prayer time arrives (works even when media volume is muted or phone is on silent/vibrate),
-     * with automatic fallback chime if TTS is unavailable, then schedules the next day's repeat cleanly.
+     * Plays the selected bundled Adhan audio file (res/raw/adhan_1..4.mp3) once loudly on
+     * AudioAttributes.USAGE_ALARM, then automatically closes & schedules tomorrow's prayer.
      */
-    private fun playAdhanTakbirOnly(title: String, payload: JSONObject) {
-        var fallbackTriggered = false
-        var ttsStartedSpeaking = false
-
-        fun triggerFallbackChime() {
-            if (fallbackTriggered) return
-            fallbackTriggered = true
-            startAlarmAudio("phone_notification", 0.85f, false, true)
-        }
-
-        // Stop brief vibration after 2 seconds so Takbir stays calm
+    private fun playAdhanSound(
+        ringtoneUri: String,
+        targetVolume: Float,
+        ringOnVibrateSilent: Boolean,
+        payload: JSONObject
+    ) {
+        // Stop brief initial vibration after 1.5s so the Adhan audio plays cleanly
         handler.postDelayed({
             try { vibrator?.cancel() } catch (_: Throwable) {}
-        }, 2_000L)
+        }, 1_500L)
 
-        // Safety watchdog: if TTS fails to init or doesn't start speaking within 3.5s, play fallback chime
-        handler.postDelayed({
-            if (!ttsStartedSpeaking) {
-                triggerFallbackChime()
-            }
-        }, 3_500L)
+        val rawName = when (ringtoneUri) {
+            "adhan_1", "adhan_2", "adhan_3", "adhan_4" -> ringtoneUri
+            else -> "adhan_1"
+        }
+
+        val resId = resources.getIdentifier(rawName, "raw", packageName)
+        if (resId == 0) {
+            startAlarmAudio("phone_notification", targetVolume, false, ringOnVibrateSilent)
+            return
+        }
+
+        val usage = if (ringOnVibrateSilent) {
+            AudioAttributes.USAGE_ALARM
+        } else {
+            AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+        }
 
         try {
-            alarmTts?.stop()
-            alarmTts?.shutdown()
-            alarmTts = TextToSpeech(this) { status ->
-                if (status != TextToSpeech.SUCCESS) {
-                    triggerFallbackChime()
-                    return@TextToSpeech
+            val uri = Uri.parse("android.resource://$packageName/$resId")
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(usage)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(this@AlarmRingingService, uri)
+                isLooping = false
+                prepare()
+                val vol = targetVolume.coerceIn(0.2f, 1.0f)
+                setVolume(vol, vol)
+                setOnCompletionListener {
+                    try {
+                        if (payload.optString("alarmId", "") != "test_adhan_takbir") {
+                            AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this@AlarmRingingService, payload)
+                        }
+                    } catch (_: Throwable) {}
+                    sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
+                    stopSelf()
                 }
-                val tts = alarmTts ?: run {
-                    triggerFallbackChime()
-                    return@TextToSpeech
+                setOnErrorListener { _, _, _ ->
+                    startAlarmAudio("phone_notification", targetVolume, false, ringOnVibrateSilent)
+                    true
                 }
-                try {
-                    // Route Takbir through the ALARM audio stream so it ALWAYS plays loudly
-                    // even when media volume is 0 or phone is in Silent/Vibrate mode!
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        tts.setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build()
-                        )
-                    }
-                    val arEg = Locale.forLanguageTag("ar-EG")
-                    val arSa = Locale("ar", "SA")
-                    val arGeneric = Locale("ar")
-                    val chosen = when {
-                        tts.isLanguageAvailable(arEg) >= TextToSpeech.LANG_AVAILABLE -> arEg
-                        tts.isLanguageAvailable(arSa) >= TextToSpeech.LANG_AVAILABLE -> arSa
-                        tts.isLanguageAvailable(arGeneric) >= TextToSpeech.LANG_AVAILABLE -> arGeneric
-                        else -> null
-                    }
-                    if (chosen == null) {
-                        triggerFallbackChime()
-                        return@TextToSpeech
-                    }
-                    tts.language = chosen
-                    tts.setSpeechRate(0.76f)
-                    tts.setPitch(0.90f)
-
-                    val ttsParams = android.os.Bundle().apply {
-                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
-                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
-                    }
-
-                    val res1 = tts.speak(
-                        "اللهُ أكبرُ، اللهُ أكبر",
-                        TextToSpeech.QUEUE_FLUSH,
-                        ttsParams,
-                        "adhan_takbir_1"
-                    )
-                    if (res1 == TextToSpeech.SUCCESS) {
-                        ttsStartedSpeaking = true
-                        handler.postDelayed({
-                            try {
-                                alarmTts?.speak(
-                                    "اللهُ أكبرُ، اللهُ أكبر",
-                                    TextToSpeech.QUEUE_ADD,
-                                    ttsParams,
-                                    "adhan_takbir_2"
-                                )
-                            } catch (_: Throwable) {}
-                        }, 3_500L)
-                    } else {
-                        triggerFallbackChime()
-                    }
-                } catch (_: Throwable) {
-                    triggerFallbackChime()
-                }
+                start()
             }
-            // Auto-complete Takbir-only prayer alert after 12 seconds & schedule tomorrow's prayer
-            handler.postDelayed({
-                try {
-                    if (payload.optString("alarmId", "") != "test_adhan_takbir") {
-                        AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this, payload)
-                    }
-                } catch (_: Throwable) {}
-                sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
-                stopSelf()
-            }, 12_000L)
+            mediaPlayer = player
         } catch (_: Throwable) {
-            triggerFallbackChime()
+            startAlarmAudio("phone_notification", targetVolume, false, ringOnVibrateSilent)
         }
     }
 

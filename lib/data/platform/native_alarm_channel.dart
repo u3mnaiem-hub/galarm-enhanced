@@ -124,12 +124,32 @@ class NativeAlarmChannel {
     await _channel.invokeMethod('stopRinging');
   }
 
-  Future<bool> testAdhanTakbir() async {
+  Future<bool> testAdhanTakbir({String soundKey = 'adhan_1'}) async {
     try {
-      return await _channel.invokeMethod<bool>('testAdhanTakbir') ?? false;
+      return await _channel.invokeMethod<bool>('testAdhanTakbir', {
+            'soundKey': soundKey,
+          }) ??
+          false;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<bool> previewAdhanSound(String soundKey) async {
+    try {
+      return await _channel.invokeMethod<bool>('previewAdhanSound', {
+            'soundKey': soundKey,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> stopAdhanPreview() async {
+    try {
+      await _channel.invokeMethod('stopAdhanPreview');
+    } catch (_) {}
   }
 
   Future<void> startSharedAlarmSync({

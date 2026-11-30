@@ -11,6 +11,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -43,6 +45,7 @@ class MainActivity : FlutterActivity() {
     private var pendingOpenVoiceFromWidget: Boolean = false
     private var voiceMemoRecorder: MediaRecorder? = null
     private var voiceMemoFilePath: String? = null
+    private var adhanPreviewPlayer: MediaPlayer? = null
 
     companion object {
         private const val REQ_SAVE_BACKUP = 2005
@@ -155,11 +158,17 @@ class MainActivity : FlutterActivity() {
                     }
                     "testAdhanTakbir" -> {
                         try {
+                            val soundKey = call.argument<String>("soundKey") ?: "adhan_1"
+                            val safeKey = when (soundKey) {
+                                "adhan_1", "adhan_2", "adhan_3", "adhan_4" -> soundKey
+                                else -> "adhan_1"
+                            }
+                            stopAdhanPreviewPlayer()
                             val testPayload = JSONObject().apply {
                                 put("alarmId", "test_adhan_takbir")
-                                put("title", "تجربة تكبيرة الأذان")
+                                put("title", "تجربة صوت الأذان")
                                 put("notes", "اللهُ أكبرُ، اللهُ أكبر")
-                                put("ringtoneUri", "adhan_takbir")
+                                put("ringtoneUri", safeKey)
                                 put("volume", 1.0)
                                 put("gradualVolume", false)
                                 put("vibrate", true)
@@ -179,6 +188,14 @@ class MainActivity : FlutterActivity() {
                         } catch (_: Throwable) {
                             result.success(false)
                         }
+                    }
+                    "previewAdhanSound" -> {
+                        val soundKey = call.argument<String>("soundKey") ?: "adhan_1"
+                        result.success(playAdhanPreviewPlayer(soundKey))
+                    }
+                    "stopAdhanPreview" -> {
+                        stopAdhanPreviewPlayer()
+                        result.success(true)
                     }
                     "consumeHistoryEvents" -> {
                         result.success(AlarmRepeatHelper.consumeHistoryEvents(this))
@@ -646,5 +663,54 @@ class MainActivity : FlutterActivity() {
             .remove("alarm_$alarmId")
             .apply()
         U3mAlarmWidgetProvider.updateAllWidgets(this)
+    }
+
+    private fun playAdhanPreviewPlayer(soundKey: String): Boolean {
+        stopAdhanPreviewPlayer()
+        val safeKey = when (soundKey) {
+            "adhan_1", "adhan_2", "adhan_3", "adhan_4" -> soundKey
+            else -> "adhan_1"
+        }
+        val resId = resources.getIdentifier(safeKey, "raw", packageName)
+        if (resId == 0) return false
+        return try {
+            val uri = Uri.parse("android.resource://$packageName/$resId")
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(this@MainActivity, uri)
+                isLooping = false
+                prepare()
+                setVolume(1.0f, 1.0f)
+                setOnCompletionListener {
+                    stopAdhanPreviewPlayer()
+                }
+                start()
+            }
+            adhanPreviewPlayer = mp
+            true
+        } catch (_: Throwable) {
+            stopAdhanPreviewPlayer()
+            false
+        }
+    }
+
+    private fun stopAdhanPreviewPlayer() {
+        try {
+            adhanPreviewPlayer?.stop()
+        } catch (_: Throwable) {}
+        try {
+            adhanPreviewPlayer?.release()
+        } catch (_: Throwable) {}
+        adhanPreviewPlayer = null
+    }
+
+    override fun onDestroy() {
+        stopAdhanPreviewPlayer()
+        super.onDestroy()
     }
 }
