@@ -269,6 +269,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Future<void> _syncAlarmsWithNative() async {
     final repo = ref.read(alarmRepositoryProvider);
     await repo.syncNativeEvents();
+    await repo.refreshPrayerAlarmsIfConfigured();
     await repo.rescheduleAllAlarms();
     unawaited(repo.flushSyncQueue());
   }

@@ -74,7 +74,12 @@ object AlarmRepeatHelper {
             return false
         }
 
-        val nextMillis = computeNextTriggerMillis(payload, rule)
+        val nextMillis = if (alarmId.startsWith("prayer_")) {
+            PrayerTimesHelper.computeNextPrayerTriggerMillis(context, alarmId)
+                ?: computeNextTriggerMillis(payload, rule)
+        } else {
+            computeNextTriggerMillis(payload, rule)
+        }
         if (nextMillis == null) {
             if (alarmId.isNotBlank()) prefs.edit().remove("alarm_$alarmId").apply()
             return false
@@ -82,6 +87,9 @@ object AlarmRepeatHelper {
 
         val updated = JSONObject(payload.toString()).apply {
             put("triggerAtMillis", nextMillis)
+            if (alarmId.startsWith("prayer_")) {
+                put("startAtMillis", nextMillis)
+            }
             put("currentSnoozeCount", 0)
             put("occurrenceCount", payload.optInt("occurrenceCount", 0) + 1)
         }

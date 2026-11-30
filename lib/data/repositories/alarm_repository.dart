@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
+import '../../domain/services/prayer_times_calculator.dart';
 import '../../domain/services/recurrence_calculator.dart';
 import '../local/app_database.dart';
 import '../platform/native_alarm_channel.dart';
@@ -815,6 +816,72 @@ class AlarmRepository {
       speakTitleOnRing: alarm.snoozeConfig.speakTitleOnRing,
       checklistItemsJson: jsonEncode(alarm.snoozeConfig.checklistItems),
     );
+  }
+
+  /// Silently recalculates exact astronomical prayer times for any existing
+  /// scheduled prayer alarms (prayer_fajr..prayer_isha) on every app open/resume
+  /// so the Alarms list and AlarmManager always stay accurate year-round offline.
+  Future<void> refreshPrayerAlarmsIfConfigured() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cityId = prefs.getString('prayer_city_id') ?? 'cairo';
+      final offsetMin = prefs.getInt('prayer_offset_min') ?? 0;
+      final savedSound = prefs.getString('prayer_adhan_sound') ?? 'adhan_1';
+      final soundKey = const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
+              .contains(savedSound)
+          ? savedSound
+          : 'adhan_1';
+      final muteWhenSilent = prefs.getBool('prayer_mute_when_silent') ?? true;
+
+      final city = PrayerTimesCalculator.cityById(cityId);
+      final nowLocal = DateTime.now();
+      final todayTimes = PrayerTimesCalculator.computeForDate(
+        nowLocal,
+        city: city,
+        manualOffsetMinutes: offsetMin,
+      );
+      final tomorrowTimes = PrayerTimesCalculator.computeForDate(
+        nowLocal.add(const Duration(days: 1)),
+        city: city,
+        manualOffsetMinutes: offsetMin,
+      );
+
+      for (final p in const [
+        PrayerName.fajr,
+        PrayerName.dhuhr,
+        PrayerName.asr,
+        PrayerName.maghrib,
+        PrayerName.isha,
+      ]) {
+        final alarmId = 'prayer_${p.name}';
+        final existingRow = await _db.getAlarmById(alarmId);
+        if (existingRow == null || existingRow.isDeleted || !existingRow.isEnabled) {
+          continue;
+        }
+        var target = todayTimes[p]!;
+        if (!target.isAfter(nowLocal)) {
+          target = tomorrowTimes[p]!;
+        }
+        final targetUtc = target.toUtc();
+        // Only rewrite if the astronomical time shifted or sound/mute setting changed
+        final diffSec = (existingRow.startAtUtc.toUtc().difference(targetUtc)).inSeconds.abs();
+        if (diffSec < 30 &&
+            existingRow.ringtoneUri == soundKey &&
+            existingRow.ringOnVibrateSilent == !muteWhenSilent &&
+            existingRow.notes == city.nameAr) {
+          continue;
+        }
+        final updated = _mapRowToAlarm(existingRow, const []).copyWith(
+          notes: city.nameAr,
+          startAtUtc: targetUtc,
+          ringtoneUri: soundKey,
+          ringOnVibrateSilent: !muteWhenSilent,
+          state: AlarmState.upcoming,
+          updatedAtUtc: DateTime.now().toUtc(),
+        );
+        await saveAlarm(updated, syncToRemote: false);
+      }
+    } catch (_) {}
   }
 
   Alarm _mapRowToAlarm(
