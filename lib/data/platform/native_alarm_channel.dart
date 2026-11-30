@@ -124,10 +124,14 @@ class NativeAlarmChannel {
     await _channel.invokeMethod('stopRinging');
   }
 
-  Future<bool> testAdhanTakbir({String soundKey = 'adhan_1'}) async {
+  Future<bool> testAdhanTakbir({
+    String soundKey = 'adhan_1',
+    bool ringOnVibrateSilent = true,
+  }) async {
     try {
       return await _channel.invokeMethod<bool>('testAdhanTakbir', {
             'soundKey': soundKey,
+            'ringOnVibrateSilent': ringOnVibrateSilent,
           }) ??
           false;
     } catch (_) {

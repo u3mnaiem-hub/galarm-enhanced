@@ -44,6 +44,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
   String _prayerCityId = 'cairo';
   int _prayerOffsetMinutes = 0;
   String _selectedAdhanSound = 'adhan_1';
+  bool _prayerMuteWhenSilent = true;
   String? _previewingAdhanKey;
   static const List<Map<String, String>> _adhanSoundOptions = [
     {'key': 'adhan_1', 'ar': 'صوت الأذان 1', 'en': 'Adhan Sound 1'},
@@ -73,6 +74,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     setState(() {
       _prayerCityId = prefs.getString('prayer_city_id') ?? 'cairo';
       _prayerOffsetMinutes = prefs.getInt('prayer_offset_min') ?? 0;
+      _prayerMuteWhenSilent = prefs.getBool('prayer_mute_when_silent') ?? true;
       _selectedAdhanSound = const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
               .contains(savedSound)
           ? savedSound
@@ -101,6 +103,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     await prefs.setString('prayer_city_id', _prayerCityId);
     await prefs.setInt('prayer_offset_min', _prayerOffsetMinutes);
     await prefs.setString('prayer_adhan_sound', _selectedAdhanSound);
+    await prefs.setBool('prayer_mute_when_silent', _prayerMuteWhenSilent);
     for (final entry in _enabledPrayers.entries) {
       await prefs.setBool('prayer_enabled_${entry.key.name}', entry.value);
     }
@@ -151,7 +154,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         volume: 1.0,
         gradualVolume: false,
         vibrate: true,
-        ringOnVibrateSilent: true,
+        ringOnVibrateSilent: !_prayerMuteWhenSilent,
         type: AlarmType.personal,
         state: AlarmState.upcoming,
         isEnabled: true,
@@ -845,6 +848,31 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                           ),
                         ),
                       const Divider(height: 12),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.volume_off_rounded),
+                        title: Text(
+                          context.tr(
+                            'Mute Adhan when Phone is Silent / Vibrate',
+                            'إغلاق صوت الأذان عند وضع الموبايل صامت (Mute)',
+                          ),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          context.tr(
+                            'Silences the Adhan audio automatically if your phone is muted',
+                            'لا يصدر صوت للأذان تلقائياً إذا كان الهاتف على وضع الصامت أو الاهتزاز',
+                          ),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        value: _prayerMuteWhenSilent,
+                        onChanged: (v) {
+                          setState(() => _prayerMuteWhenSilent = v);
+                          _applyPrayerAlerts(showSnack: false);
+                        },
+                      ),
+                      const Divider(height: 12),
                       Text(
                         context.tr(
                           'Enable / Disable Specific Prayers:',
@@ -896,7 +924,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             onPressed: () async {
                               await ref
                                   .read(nativeAlarmChannelProvider)
-                                  .testAdhanTakbir(soundKey: _selectedAdhanSound);
+                                  .testAdhanTakbir(
+                                    soundKey: _selectedAdhanSound,
+                                    ringOnVibrateSilent: !_prayerMuteWhenSilent,
+                                  );
                             },
                             icon: const Icon(Icons.volume_up_rounded, size: 18),
                             label: Text(

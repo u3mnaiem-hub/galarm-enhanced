@@ -159,6 +159,7 @@ class MainActivity : FlutterActivity() {
                     "testAdhanTakbir" -> {
                         try {
                             val soundKey = call.argument<String>("soundKey") ?: "adhan_1"
+                            val ringOnSilent = call.argument<Boolean>("ringOnVibrateSilent") ?: true
                             val safeKey = when (soundKey) {
                                 "adhan_1", "adhan_2", "adhan_3", "adhan_4" -> soundKey
                                 else -> "adhan_1"
@@ -172,7 +173,7 @@ class MainActivity : FlutterActivity() {
                                 put("volume", 1.0)
                                 put("gradualVolume", false)
                                 put("vibrate", true)
-                                put("ringOnVibrateSilent", true)
+                                put("ringOnVibrateSilent", ringOnSilent)
                                 put("ringDurationSeconds", 0)
                                 put("snoozeDurationMinutes", 5)
                             }

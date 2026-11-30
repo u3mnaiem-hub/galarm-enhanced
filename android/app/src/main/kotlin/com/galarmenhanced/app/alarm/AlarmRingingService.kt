@@ -195,8 +195,7 @@ class AlarmRingingService : Service() {
 
         startForegroundWithNotification(title, notes, snoozeDurationMinutes, payloadRaw)
         if (isAdhanSoundUri(ringtoneUri)) {
-            if (vibrate) startVibration()
-            playAdhanSound(ringtoneUri, targetVolume, ringOnVibrateSilent, payload)
+            playAdhanSound(ringtoneUri, targetVolume, ringOnVibrateSilent, vibrate, payload)
         } else {
             startAlarmAudio(ringtoneUri, targetVolume, gradualVolume, ringOnVibrateSilent)
             if (vibrate) startVibration()
@@ -487,18 +486,49 @@ class AlarmRingingService : Service() {
 
     /**
      * Plays the selected bundled Adhan audio file (res/raw/adhan_1..4.mp3) once loudly on
-     * AudioAttributes.USAGE_ALARM, then automatically closes & schedules tomorrow's prayer.
+     * AudioAttributes.USAGE_ALARM, or stays silent if the user enabled "Mute Adhan when phone is Silent/Mute"
+     * (ringOnVibrateSilent == false) and the phone is currently in Silent or Vibrate mode.
      */
     private fun playAdhanSound(
         ringtoneUri: String,
         targetVolume: Float,
         ringOnVibrateSilent: Boolean,
+        vibrate: Boolean,
         payload: JSONObject
     ) {
-        // Stop brief initial vibration after 1.5s so the Adhan audio plays cleanly
-        handler.postDelayed({
-            try { vibrator?.cancel() } catch (_: Throwable) {}
-        }, 1_500L)
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val ringerMode = am.ringerMode
+        val isPhoneMutedOrVibrate =
+            ringerMode == AudioManager.RINGER_MODE_SILENT ||
+                ringerMode == AudioManager.RINGER_MODE_VIBRATE
+
+        if (!ringOnVibrateSilent && isPhoneMutedOrVibrate) {
+            // Respect phone Mute/Silent mode: do NOT play Adhan sound.
+            if (ringerMode == AudioManager.RINGER_MODE_VIBRATE && vibrate) {
+                startVibration()
+                handler.postDelayed({
+                    try { vibrator?.cancel() } catch (_: Throwable) {}
+                }, 1_200L)
+            }
+            handler.postDelayed({
+                try {
+                    if (payload.optString("alarmId", "") != "test_adhan_takbir") {
+                        AlarmRepeatHelper.scheduleNextRepeatIfNeeded(this@AlarmRingingService, payload)
+                    }
+                } catch (_: Throwable) {}
+                sendBroadcast(Intent(ACTION_CLOSE_ACTIVITY).setPackage(packageName))
+                stopSelf()
+            }, 5_000L)
+            return
+        }
+
+        if (vibrate) {
+            startVibration()
+            // Stop brief initial vibration after 1.5s so the Adhan audio plays cleanly
+            handler.postDelayed({
+                try { vibrator?.cancel() } catch (_: Throwable) {}
+            }, 1_500L)
+        }
 
         val rawName = when (ringtoneUri) {
             "adhan_1", "adhan_2", "adhan_3", "adhan_4" -> ringtoneUri
