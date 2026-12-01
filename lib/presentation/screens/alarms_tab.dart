@@ -794,7 +794,9 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             alarm.startAtUtc;
                     final localTime = nextUtc.toLocal();
                     final fmt = context.df(use24h ? 'HH:mm' : 'hh:mm a');
-                    final dateFmt = context.df('EEE, d MMM');
+                    final dayNameFmt = context.df(context.isAr ? 'EEEE' : 'EEE');
+                    final compactDateStr =
+                        '${dayNameFmt.format(localTime)} ${localTime.year % 100}/${localTime.month}/${localTime.day}';
                     final isMissed = alarm.state == AlarmState.missed;
                     final accent = _accentForAlarm(alarm, cs, isMissed);
 
@@ -861,13 +863,14 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                   ),
                                 ),
                               ),
-                              padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  // Row 1: Time pill + Full-width Alarm Title (uses the entire width!)
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -910,36 +913,52 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              alarm.title,
-                                              softWrap: true,
-                                              style: TextStyle(
-                                                fontSize: dynamicTitleSize,
-                                                height: 1.25,
-                                                fontWeight: FontWeight.w700,
-                                                color: alarm.isEnabled
-                                                    ? cs.onSurface
-                                                    : cs.onSurfaceVariant,
-                                              ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            alarm.title,
+                                            softWrap: true,
+                                            style: TextStyle(
+                                              fontSize: dynamicTitleSize,
+                                              height: 1.25,
+                                              fontWeight: FontWeight.w700,
+                                              color: alarm.isEnabled
+                                                  ? cs.onSurface
+                                                  : cs.onSurfaceVariant,
                                             ),
-                                            const SizedBox(height: 1),
-                                            Text(
-                                              '${dateFmt.format(localTime)}${alarm.notes.isNotEmpty ? " • ${alarm.notes}" : ""}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                color: cs.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  // Row 2: Compact Date on Right (under Time, above Type) + Notes + Done + Switch
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        compactDateStr,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: alarm.notes.isNotEmpty
+                                            ? Text(
+                                                alarm.notes,
+                                                softWrap: true,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  height: 1.25,
+                                                  color: cs.onSurfaceVariant,
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                      const SizedBox(width: 6),
                                       _ActionChipButton(
                                         icon: Icons.check_circle_outline,
                                         label: context.tr('Done', 'تم'),
@@ -974,11 +993,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 3),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [
+                                  const SizedBox(height: 6),
+                                  // Row 3+: Dynamic Wrap so ALL badges & action buttons fit without clipping!
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 5,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -1235,8 +1256,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             }
                                           },
                                         ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
                                 ],
                               ),
