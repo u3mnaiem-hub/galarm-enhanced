@@ -46,15 +46,15 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
-    // Slow continuous Right-to-Left looping auto-scroll for the filter pills bar
-    _filterAutoScrollTimer = Timer.periodic(const Duration(milliseconds: 45), (_) {
+    // Ultra-smooth continuous Right-to-Left looping auto-scroll (Masrofy-like silky motion)
+    _filterAutoScrollTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
       if (!mounted || _filterUserInteracting || !_filterScrollCtrl.hasClients) {
         return;
       }
       final maxScroll = _filterScrollCtrl.position.maxScrollExtent;
       if (maxScroll <= 4) return;
       final halfLoop = maxScroll / 2;
-      final nextOffset = _filterScrollCtrl.offset + 0.7;
+      final nextOffset = _filterScrollCtrl.offset + 1.0;
       if (halfLoop > 10 && nextOffset >= halfLoop) {
         _filterScrollCtrl.jumpTo(nextOffset - halfLoop);
       } else if (nextOffset >= maxScroll) {
@@ -157,7 +157,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
         tzId = await FlutterTimezone.getLocalTimezone();
       } catch (_) {}
       final alarm = Alarm(
-        id: const Uuid().v4(),
+        id: 'quick_timer_${const Uuid().v4()}',
         ownerId: ref.read(currentUserIdProvider),
         title: context.tr('Quick Timer ($mins min)', 'مؤقّت سريع ($mins دقيقة)'),
         startAtUtc: target.toUtc(),
@@ -304,33 +304,39 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 106,
+        toolbarHeight: 96,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
         title: Directionality(
           textDirection: TextDirection.rtl,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Top Row: [Timer, Calendar] on Right — Centered Logo — [Search, Help] on Left
-                Row(
-                  children: [
-                    // Right side icons (Timer & Calendar)
-                    SizedBox(
-                      width: 96,
-                      child: Row(
+                // Right Column: [Timer, Calendar] on top, [Language] on bottom
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.start,
                         children: [
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                            padding: EdgeInsets.zero,
                             icon: const Icon(Icons.timer_outlined, size: 22),
                             tooltip: context.tr('Quick Timers', 'المؤقّت السريع'),
                             onPressed: () => _showQuickTimerSheet(context),
                           ),
+                          const SizedBox(width: 6),
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                            padding: EdgeInsets.zero,
                             icon: const Icon(Icons.calendar_month_rounded, size: 22),
                             tooltip: context.tr('Calendar View', 'تقويم المنبّهات'),
                             onPressed: () {
@@ -343,46 +349,76 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                           ),
                         ],
                       ),
-                    ),
-                    // Centered slightly smaller Logo
-                    Expanded(
-                      child: Center(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(13),
-                            border: Border.all(
-                              color: const Color(0xFFFDE047).withOpacity(0.65),
-                              width: 1.3,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.68),
-                                blurRadius: 14,
-                                spreadRadius: 1.5,
-                                offset: const Offset(0, 4),
+                      const SizedBox(height: 2),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                        padding: EdgeInsets.zero,
+                        tooltip: context.tr('Switch Language (AR / EN)', 'تبديل اللغة (عربي / إنجليزي)'),
+                        onPressed: _toggleQuickLanguage,
+                        icon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.language_rounded, size: 19),
+                            const SizedBox(width: 3),
+                            Text(
+                              context.isAr ? 'EN' : 'ع',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
                               ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.asset(
-                              'assets/images/u3m_header_logo.png',
-                              width: 54,
-                              height: 54,
-                              fit: BoxFit.cover,
                             ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Center: Original full-size 74x74 Logo centered BOTH horizontally & vertically
+                Expanded(
+                  child: Center(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: const Color(0xFFFDE047).withOpacity(0.65),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.75),
+                            blurRadius: 16,
+                            spreadRadius: 2.0,
+                            offset: const Offset(0, 5),
                           ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/images/u3m_header_logo.png',
+                          width: 74,
+                          height: 74,
+                          fit: BoxFit.cover,
                         ),
                       ),
                     ),
-                    // Left side icons (Search & Help)
-                    SizedBox(
-                      width: 96,
-                      child: Row(
+                  ),
+                ),
+                // Left Column: [Search, Help] on top, [Dark Mode] on bottom
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                            padding: EdgeInsets.zero,
                             icon: Icon(
                               _showSearch
                                   ? Icons.search_off_rounded
@@ -400,8 +436,11 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                               });
                             },
                           ),
+                          const SizedBox(width: 6),
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                            padding: EdgeInsets.zero,
                             icon: const Icon(Icons.help_outline_rounded, size: 22),
                             tooltip: context.tr(
                               'Help & Features Guide',
@@ -415,47 +454,20 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                // Second Row: Language toggle (Far Right) & Dark Mode toggle (Far Left)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
-                      padding: EdgeInsets.zero,
-                      tooltip: context.tr('Switch Language (AR / EN)', 'تبديل اللغة (عربي / إنجليزي)'),
-                      onPressed: _toggleQuickLanguage,
-                      icon: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.language_rounded, size: 19),
-                          const SizedBox(width: 3),
-                          Text(
-                            context.isAr ? 'EN' : 'ع',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 2),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                        padding: EdgeInsets.zero,
+                        tooltip: context.tr('Toggle Dark Mode', 'الوضع الليلي / النهاري'),
+                        onPressed: _toggleQuickDarkMode,
+                        icon: Icon(
+                          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                          size: 20,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
-                      padding: EdgeInsets.zero,
-                      tooltip: context.tr('Toggle Dark Mode', 'الوضع الليلي / النهاري'),
-                      onPressed: _toggleQuickDarkMode,
-                      icon: Icon(
-                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                        size: 20,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -694,6 +706,11 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
               error: (e, _) => Center(child: Text(': $e')),
               data: (allAlarms) {
                 final alarms = allAlarms.where((a) {
+                  // Hide Adhan/prayer alarms from "All" and other tabs; show them ONLY in "Worship" (عبادات)
+                  final isPrayerAlarm = a.id.startsWith('prayer_');
+                  if (isPrayerAlarm && _filterTag != 'worship' && _searchQuery.isEmpty) {
+                    return false;
+                  }
                   if (_filterType != null && a.type != _filterType) return false;
                   if (_filterTag.isNotEmpty &&
                       a.snoozeConfig.categoryTag != _filterTag) {
@@ -1256,18 +1273,43 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appBarBg =
+        theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
+    // Slightly lighter shade of the AppBar color, scaling automatically with every color theme!
+    final pillBaseColor = Color.lerp(
+          appBarBg,
+          Colors.white,
+          isDark ? 0.14 : 0.18,
+        ) ??
+        appBarBg;
+    final pillSelectedColor = Color.lerp(
+          appBarBg,
+          Colors.white,
+          isDark ? 0.28 : 0.04,
+        ) ??
+        color;
+    final fgColor = theme.appBarTheme.foregroundColor ?? Colors.white;
+
     return Material(
-      color: selected
-          ? color
-          : (isDark ? const Color(0xFF152036) : Colors.white),
+      color: selected ? pillSelectedColor : pillBaseColor,
       borderRadius: BorderRadius.circular(20),
       elevation: selected ? 4 : 2,
-      shadowColor: Colors.black.withOpacity(isDark ? 0.5 : 0.16),
+      shadowColor: Colors.black.withOpacity(isDark ? 0.45 : 0.18),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected
+                  ? fgColor.withOpacity(0.88)
+                  : fgColor.withOpacity(0.28),
+              width: selected ? 1.4 : 1.0,
+            ),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1276,9 +1318,7 @@ class _FilterPill extends StatelessWidget {
                 Icon(
                   icon,
                   size: 15,
-                  color: selected
-                      ? Colors.white
-                      : (isDark ? Colors.white70 : color),
+                  color: fgColor,
                 ),
                 const SizedBox(width: 5),
               ],
@@ -1286,10 +1326,8 @@ class _FilterPill extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? Colors.white
-                      : Theme.of(context).colorScheme.onSurface,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                  color: fgColor,
                 ),
               ),
             ],

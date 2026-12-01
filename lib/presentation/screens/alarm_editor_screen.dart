@@ -42,6 +42,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   late bool _lastDayOfMonth;
   int? _nthWeekday;
   String? _customPreset;
+  DateTime? _repeatEndDateUtc;
 
   late int _snoozeMinutes;
   late int _maxSnoozeCount;
@@ -90,6 +91,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     _lastDayOfMonth = e?.repeatRule.lastDayOfMonth ?? false;
     _nthWeekday = e?.repeatRule.nthWeekday;
     _customPreset = e?.repeatRule.customPreset ?? 'alternate_days';
+    _repeatEndDateUtc = e?.repeatRule.endDateUtc;
 
     _snoozeMinutes = e?.snoozeConfig.snoozeDurationMinutes ?? 5;
     _maxSnoozeCount = e?.snoozeConfig.maxSnoozeCount ?? 3;
@@ -492,6 +494,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         dayOfMonth: _selectedDate.day,
         lastDayOfMonth: _lastDayOfMonth,
         nthWeekday: _nthWeekday,
+        endDateUtc: _repeatFreq == RepeatFrequency.none ? null : _repeatEndDateUtc,
         customPreset:
             _repeatFreq == RepeatFrequency.custom ? _customPreset : null,
       ),
@@ -1117,15 +1120,22 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                      ),
                       onPressed: () async {
                         final picked = await _showBilingualDatePickerDialog(_selectedDate);
                         if (picked != null) {
                           setState(() => _selectedDate = picked);
                         }
                       },
-                      icon: const Icon(Icons.calendar_today),
+                      icon: const Icon(Icons.calendar_today, size: 16),
                       label: Text(
                         '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -1263,6 +1273,71 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                       },
                     );
                   }),
+                ),
+              ],
+              if (_repeatFreq != RepeatFrequency.none) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final initial = _repeatEndDateUtc?.toLocal() ??
+                        _selectedDate.add(const Duration(days: 30));
+                    final picked = await _showBilingualDatePickerDialog(initial);
+                    if (picked != null) {
+                      setState(() {
+                        _repeatEndDateUtc = DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          23,
+                          59,
+                          59,
+                        ).toUtc();
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'Alarm End Date (Optional)',
+                        'تاريخ انتهاء المنبّه (اختياري)',
+                      ),
+                      prefixIcon: const Icon(Icons.event_busy_rounded, size: 20),
+                      suffixIcon: _repeatEndDateUtc != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              tooltip: context.tr('Clear end date', 'مسح تاريخ الانتهاء'),
+                              onPressed: () =>
+                                  setState(() => _repeatEndDateUtc = null),
+                            )
+                          : null,
+                      border: const OutlineInputBorder(),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    child: Text(
+                      _repeatEndDateUtc == null
+                          ? context.tr(
+                              'No end date (repeats forever)',
+                              'بدون تاريخ انتهاء (يتكرر باستمرار)',
+                            )
+                          : () {
+                              final d = _repeatEndDateUtc!.toLocal();
+                              return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+                            }(),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: _repeatEndDateUtc != null
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                        color: _repeatEndDateUtc != null
+                            ? null
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ),
               ],
               const Divider(height: 32),

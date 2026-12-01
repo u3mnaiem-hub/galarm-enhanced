@@ -468,6 +468,13 @@ class AlarmRepository {
 
   Future<void> markOccurrenceDone(Alarm alarm) async {
     final nowUtc = DateTime.now().toUtc();
+    final isQuickTimer = alarm.id.startsWith('quick_timer_') ||
+        alarm.title.startsWith('Quick Timer (') ||
+        alarm.title.startsWith('مؤقّت سريع (');
+    if (isQuickTimer && !alarm.repeatRule.isRecurring) {
+      await deleteAlarm(alarm.id);
+      return;
+    }
     await _db.insertOccurrence(
       AlarmOccurrencesTableCompanion.insert(
         alarmId: alarm.id,
@@ -738,6 +745,14 @@ class AlarmRepository {
 
       final existing = alarmMap[alarmId];
       if (existing != null) {
+        final isQuickTimer = existing.id.startsWith('quick_timer_') ||
+            existing.title.startsWith('Quick Timer (') ||
+            existing.title.startsWith('مؤقّت سريع (');
+        if (isQuickTimer && !existing.repeatRule.isRecurring) {
+          alarmMap.remove(alarmId);
+          await deleteAlarm(alarmId);
+          continue;
+        }
         final nextFire = RecurrenceCalculator.computeNextFireUtc(
           existing.copyWith(clearSnooze: true),
           referenceUtc: nowUtc,
@@ -767,6 +782,17 @@ class AlarmRepository {
     for (final r in rows) {
       final participantsRows = await _db.getParticipantsForAlarm(r.id);
       final alarm = _mapRowToAlarm(r, participantsRows);
+      final isQuickTimer = alarm.id.startsWith('quick_timer_') ||
+          alarm.title.startsWith('Quick Timer (') ||
+          alarm.title.startsWith('مؤقّت سريع (');
+      if (isQuickTimer &&
+          !alarm.repeatRule.isRecurring &&
+          (!alarm.isEnabled ||
+              alarm.state == AlarmState.done ||
+              alarm.state == AlarmState.missed)) {
+        await deleteAlarm(alarm.id);
+        continue;
+      }
       await _scheduleOrCancelNative(alarm);
     }
   }

@@ -235,7 +235,7 @@ class HelpScreen extends ConsumerWidget {
           for (int i = 0; i < sections.length; i++)
             _HelpSectionCard(
               data: sections[i],
-              initiallyExpanded: i == 0,
+              initiallyExpanded: false,
             ),
           const SizedBox(height: 8),
           Card(
