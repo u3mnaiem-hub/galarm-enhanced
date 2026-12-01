@@ -694,6 +694,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                           label: context.tr('All', 'الكل'),
                           selected: _filterType == null && _filterTag.isEmpty,
                           color: cs.primary,
+                          fixedBgColor: Colors.black,
                           onTap: () => setState(() {
                             _filterType = null;
                             _filterTag = '';
@@ -1346,6 +1347,7 @@ class _FilterPill extends StatelessWidget {
   final IconData? icon;
   final bool selected;
   final Color color;
+  final Color? fixedBgColor;
   final VoidCallback onTap;
 
   const _FilterPill({
@@ -1353,6 +1355,7 @@ class _FilterPill extends StatelessWidget {
     this.icon,
     required this.selected,
     required this.color,
+    this.fixedBgColor,
     required this.onTap,
   });
 
@@ -1363,19 +1366,23 @@ class _FilterPill extends StatelessWidget {
     final appBarBg =
         theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
     // Slightly lighter shade of the AppBar color, scaling automatically with every color theme!
-    final pillBaseColor = Color.lerp(
-          appBarBg,
-          Colors.white,
-          isDark ? 0.14 : 0.18,
-        ) ??
-        appBarBg;
-    final pillSelectedColor = Color.lerp(
-          appBarBg,
-          Colors.white,
-          isDark ? 0.28 : 0.04,
-        ) ??
-        color;
-    final fgColor = theme.appBarTheme.foregroundColor ?? Colors.white;
+    final pillBaseColor = fixedBgColor ??
+        (Color.lerp(
+              appBarBg,
+              Colors.white,
+              isDark ? 0.14 : 0.18,
+            ) ??
+            appBarBg);
+    final pillSelectedColor = fixedBgColor ??
+        (Color.lerp(
+              appBarBg,
+              Colors.white,
+              isDark ? 0.28 : 0.04,
+            ) ??
+            color);
+    final fgColor = fixedBgColor != null
+        ? Colors.white
+        : (theme.appBarTheme.foregroundColor ?? Colors.white);
 
     return Material(
       color: selected ? pillSelectedColor : pillBaseColor,
