@@ -198,6 +198,18 @@ class MainActivity : FlutterActivity() {
                         stopAdhanPreviewPlayer()
                         result.success(true)
                     }
+                    "finishAndRemoveTask" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                finishAndRemoveTask()
+                            } else {
+                                finish()
+                            }
+                        } catch (_: Throwable) {
+                            try { finish() } catch (_: Throwable) {}
+                        }
+                        result.success(true)
+                    }
                     "consumeHistoryEvents" -> {
                         result.success(AlarmRepeatHelper.consumeHistoryEvents(this))
                     }

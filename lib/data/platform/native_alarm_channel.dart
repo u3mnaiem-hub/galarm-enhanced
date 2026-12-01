@@ -156,6 +156,12 @@ class NativeAlarmChannel {
     } catch (_) {}
   }
 
+  Future<void> finishAndRemoveTask() async {
+    try {
+      await _channel.invokeMethod('finishAndRemoveTask');
+    } catch (_) {}
+  }
+
   Future<void> startSharedAlarmSync({
     required String projectId,
     required String uid,

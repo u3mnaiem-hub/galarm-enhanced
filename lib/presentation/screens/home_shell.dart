@@ -80,11 +80,15 @@ class _HomeShellState extends ConsumerState<HomeShell>
           await ref.read(nativeAlarmChannelProvider).consumeOpenVoiceFlag();
       if (openVoice && mounted) {
         setState(() => _index = 0);
-        showModalBottomSheet(
+        final savedAlarm = await showModalBottomSheet<Alarm?>(
           context: context,
           isScrollControlled: true,
           builder: (_) => const VoiceAssistantSheet(),
         );
+        if (savedAlarm != null) {
+          await Future.delayed(const Duration(milliseconds: 1400));
+          await ref.read(nativeAlarmChannelProvider).finishAndRemoveTask();
+        }
       }
     } catch (_) {}
   }
