@@ -63,9 +63,8 @@ class _CalendarAlarmsScreenState extends ConsumerState<CalendarAlarmsScreen> {
 
     final daysInMonth = DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0).day;
     final firstWeekdayOffset = _focusedMonth.weekday % 7; // Sunday = 0 .. Saturday = 6
-    final dayNames = context.isAr
-        ? const ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س']
-        : const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const dayNamesEn = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const dayNamesAr = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 
     return Scaffold(
       appBar: AppBar(
@@ -143,26 +142,36 @@ class _CalendarAlarmsScreenState extends ConsumerState<CalendarAlarmsScreen> {
                   ],
                 ),
               ),
-              // Weekday row
+              // Weekday row (English day letters above Arabic day letters)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
-                  children: dayNames
-                      .map(
-                        (d) => Expanded(
-                          child: Center(
-                            child: Text(
-                              d,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onSurfaceVariant,
-                              ),
+                  children: List.generate(
+                    7,
+                    (i) => Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            dayNamesEn[i],
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: cs.primary,
                             ),
                           ),
-                        ),
-                      )
-                      .toList(),
+                          Text(
+                            dayNamesAr[i],
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
@@ -393,10 +394,31 @@ class AlarmRepository {
 
     final missingRingtones = <String>{};
 
+    // Resolve the app's permanent internal ringtones directory so we can automatically
+    // re-link ringtones by filename even if the backup referenced an old cache/external path.
+    Directory? ringtonesDir;
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final dir = Directory(p.join(docsDir.path, 'ringtones'));
+      if (await dir.exists()) ringtonesDir = dir;
+    } catch (_) {}
+
+    String? tryFindPermanentRingtone(String originalPath) {
+      if (File(originalPath).existsSync()) return originalPath;
+      if (ringtonesDir != null) {
+        final candidate = p.join(ringtonesDir.path, p.basename(originalPath));
+        if (File(candidate).existsSync()) return candidate;
+      }
+      return null;
+    }
+
     String? resolvedDefaultUri = backupDefaultUri;
     String? resolvedDefaultName = backupDefaultName;
     if (backupDefaultUri != null && backupDefaultUri.startsWith('/')) {
-      if (!File(backupDefaultUri).existsSync()) {
+      final found = tryFindPermanentRingtone(backupDefaultUri);
+      if (found != null) {
+        resolvedDefaultUri = found;
+      } else {
         final label = (backupDefaultName != null && backupDefaultName.isNotEmpty)
             ? backupDefaultName
             : p.basename(backupDefaultUri);
@@ -421,10 +443,16 @@ class AlarmRepository {
     for (final item in alarmsList) {
       if (item is Map<String, dynamic>) {
         var alarm = Alarm.fromBackupMap(item);
-        if (alarm.ringtoneUri.startsWith('/') &&
-            !File(alarm.ringtoneUri).existsSync()) {
-          missingRingtones.add(p.basename(alarm.ringtoneUri));
-          alarm = alarm.copyWith(ringtoneUri: 'phone_notification');
+        if (alarm.ringtoneUri.startsWith('/')) {
+          final found = tryFindPermanentRingtone(alarm.ringtoneUri);
+          if (found != null) {
+            if (found != alarm.ringtoneUri) {
+              alarm = alarm.copyWith(ringtoneUri: found);
+            }
+          } else {
+            missingRingtones.add(p.basename(alarm.ringtoneUri));
+            alarm = alarm.copyWith(ringtoneUri: 'phone_notification');
+          }
         }
         await saveAlarm(alarm);
         count++;

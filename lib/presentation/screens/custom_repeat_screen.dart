@@ -93,6 +93,17 @@ class _CustomRepeatScreenState extends State<CustomRepeatScreen> {
   late String _selectedPresetId;
   late int _customInterval;
   late CustomRepeatUnit _customUnit;
+  late Set<int> _selectedWeekdays;
+
+  static const List<(int, String, String)> _allWeekdaysOrdered = [
+    (DateTime.saturday, 'السبت', 'Sat'),
+    (DateTime.sunday, 'الأحد', 'Sun'),
+    (DateTime.monday, 'الإثنين', 'Mon'),
+    (DateTime.tuesday, 'الثلاثاء', 'Tue'),
+    (DateTime.wednesday, 'الأربعاء', 'Wed'),
+    (DateTime.thursday, 'الخميس', 'Thu'),
+    (DateTime.friday, 'الجمعة', 'Fri'),
+  ];
 
   @override
   void initState() {
@@ -100,6 +111,18 @@ class _CustomRepeatScreenState extends State<CustomRepeatScreen> {
     _selectedPresetId = widget.initialRule.customPreset ?? 'alternate_days';
     _customInterval = widget.initialRule.interval < 1 ? 2 : widget.initialRule.interval;
     _customUnit = widget.initialRule.customUnit;
+    // Default to ALL 7 days selected so user can simply tap any day(s) to exclude them
+    _selectedWeekdays = widget.initialRule.weekdays.isNotEmpty
+        ? widget.initialRule.weekdays.toSet()
+        : {
+            DateTime.saturday,
+            DateTime.sunday,
+            DateTime.monday,
+            DateTime.tuesday,
+            DateTime.wednesday,
+            DateTime.thursday,
+            DateTime.friday,
+          };
   }
 
   void _selectPreset(CustomRepeatPreset preset) {
@@ -119,6 +142,90 @@ class _CustomRepeatScreenState extends State<CustomRepeatScreen> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + bottomInset),
           children: [
+            // All 7 days of the week selector (tap any day to exclude it)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.date_range_rounded,
+                          size: 19,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.tr(
+                              'Every Day (Tap any day to exclude)',
+                              'أيام الأسبوع (اضغط على أي يوم لاستثنائه)',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _allWeekdaysOrdered.map((entry) {
+                        final dayNum = entry.$1;
+                        final isOn = _selectedWeekdays.contains(dayNum);
+                        return FilterChip(
+                          label: Text(
+                            context.isAr ? entry.$2 : entry.$3,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          selected: isOn,
+                          onSelected: (sel) {
+                            setState(() {
+                              if (sel) {
+                                _selectedWeekdays.add(dayNum);
+                              } else if (_selectedWeekdays.length > 1) {
+                                _selectedWeekdays.remove(dayNum);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () {
+                        final sorted = _selectedWeekdays.toList()..sort();
+                        Navigator.of(context).pop(
+                          RepeatRule(
+                            frequency: sorted.length == 7
+                                ? RepeatFrequency.daily
+                                : RepeatFrequency.weekly,
+                            interval: 1,
+                            weekdays: sorted,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: Text(
+                        context.tr(
+                          'Apply Selected Days (${_selectedWeekdays.length}/7)',
+                          'تطبيق الأيام المختارة (${_selectedWeekdays.length}/7)',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             ...CustomRepeatScreen.presets.map((preset) {
               final isSelected = _selectedPresetId == preset.id;
               return Card(

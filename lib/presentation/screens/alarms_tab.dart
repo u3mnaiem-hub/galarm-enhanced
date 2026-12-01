@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../l10n/tr.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,10 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   Timer? _countdownTimer;
+  final ScrollController _filterScrollCtrl = ScrollController();
+  Timer? _filterAutoScrollTimer;
+  Timer? _filterResumeTimer;
+  bool _filterUserInteracting = false;
   bool _fullScreenOk = true;
   bool _overlayOk = true;
   bool _bannerDismissed = false;
@@ -41,14 +46,49 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+    // Slow continuous Right-to-Left looping auto-scroll for the filter pills bar
+    _filterAutoScrollTimer = Timer.periodic(const Duration(milliseconds: 45), (_) {
+      if (!mounted || _filterUserInteracting || !_filterScrollCtrl.hasClients) {
+        return;
+      }
+      final maxScroll = _filterScrollCtrl.position.maxScrollExtent;
+      if (maxScroll <= 4) return;
+      final halfLoop = maxScroll / 2;
+      final nextOffset = _filterScrollCtrl.offset + 0.7;
+      if (halfLoop > 10 && nextOffset >= halfLoop) {
+        _filterScrollCtrl.jumpTo(nextOffset - halfLoop);
+      } else if (nextOffset >= maxScroll) {
+        _filterScrollCtrl.jumpTo(0);
+      } else {
+        _filterScrollCtrl.jumpTo(nextOffset);
+      }
+    });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _filterAutoScrollTimer?.cancel();
+    _filterResumeTimer?.cancel();
+    _filterScrollCtrl.dispose();
     _searchCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _toggleQuickLanguage() async {
+    final nextCode = context.isAr ? 'en' : 'ar';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('locale_code', nextCode);
+    ref.read(localeProvider.notifier).state = Locale(nextCode);
+  }
+
+  Future<void> _toggleQuickDarkMode() async {
+    final isCurrentlyDark = Theme.of(context).brightness == Brightness.dark;
+    final nextMode = isCurrentlyDark ? ThemeMode.light : ThemeMode.dark;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('theme_mode', nextMode == ThemeMode.dark ? 'dark' : 'light');
+    ref.read(themeModeProvider.notifier).state = nextMode;
   }
 
   String _formatCountdown(BuildContext context, DateTime nextUtc) {
@@ -264,83 +304,163 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 88,
+        toolbarHeight: 106,
         automaticallyImplyLeading: false,
-        titleSpacing: 8,
-        title: Row(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: const Color(0xFFFDE047).withOpacity(0.65),
-                  width: 1.4,
+        titleSpacing: 0,
+        title: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Top Row: [Timer, Calendar] on Right — Centered Logo — [Search, Help] on Left
+                Row(
+                  children: [
+                    // Right side icons (Timer & Calendar)
+                    SizedBox(
+                      width: 96,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.timer_outlined, size: 22),
+                            tooltip: context.tr('Quick Timers', 'المؤقّت السريع'),
+                            onPressed: () => _showQuickTimerSheet(context),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.calendar_month_rounded, size: 22),
+                            tooltip: context.tr('Calendar View', 'تقويم المنبّهات'),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const CalendarAlarmsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Centered slightly smaller Logo
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xFFFDE047).withOpacity(0.65),
+                              width: 1.3,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.68),
+                                blurRadius: 14,
+                                spreadRadius: 1.5,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset(
+                              'assets/images/u3m_header_logo.png',
+                              width: 54,
+                              height: 54,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Left side icons (Search & Help)
+                    SizedBox(
+                      width: 96,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              _showSearch
+                                  ? Icons.search_off_rounded
+                                  : Icons.search_rounded,
+                              size: 22,
+                            ),
+                            tooltip: context.tr('Search alarms', 'بحث في المنبهات'),
+                            onPressed: () {
+                              setState(() {
+                                _showSearch = !_showSearch;
+                                if (!_showSearch) {
+                                  _searchCtrl.clear();
+                                  _searchQuery = '';
+                                }
+                              });
+                            },
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.help_outline_rounded, size: 22),
+                            tooltip: context.tr(
+                              'Help & Features Guide',
+                              'المساعدة ودليل المميزات',
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const HelpScreen()),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.78),
-                    blurRadius: 18,
-                    spreadRadius: 2.5,
-                    offset: const Offset(0, 6),
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.55),
-                    blurRadius: 8,
-                    spreadRadius: 0.5,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.asset(
-                  'assets/images/u3m_header_logo.png',
-                  width: 74,
-                  height: 74,
-                  fit: BoxFit.cover,
+                const SizedBox(height: 2),
+                // Second Row: Language toggle (Far Right) & Dark Mode toggle (Far Left)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
+                      padding: EdgeInsets.zero,
+                      tooltip: context.tr('Switch Language (AR / EN)', 'تبديل اللغة (عربي / إنجليزي)'),
+                      onPressed: _toggleQuickLanguage,
+                      icon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.language_rounded, size: 19),
+                          const SizedBox(width: 3),
+                          Text(
+                            context.isAr ? 'EN' : 'ع',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
+                      padding: EdgeInsets.zero,
+                      tooltip: context.tr('Toggle Dark Mode', 'الوضع الليلي / النهاري'),
+                      onPressed: _toggleQuickDarkMode,
+                      icon: Icon(
+                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        size: 20,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.timer_outlined, size: 22),
-            tooltip: context.tr('Quick Timers', 'المؤقّت السريع'),
-            onPressed: () => _showQuickTimerSheet(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.calendar_month_rounded, size: 22),
-            tooltip: context.tr('Calendar View', 'تقويم المنبّهات'),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CalendarAlarmsScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: Icon(_showSearch ? Icons.search_off_rounded : Icons.search_rounded, size: 22),
-            tooltip: context.tr('Search alarms', 'بحث في المنبهات'),
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchCtrl.clear();
-                  _searchQuery = '';
-                }
-              });
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.help_outline_rounded, size: 23),
-            tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HelpScreen()),
-              );
-            },
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -480,64 +600,91 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                 ],
               ),
             ),
-          // Modern filter bar for Personal / Groups / Buddy
+          // Auto-scrolling looping filter bar (Right -> Left, touch to swipe fast / select)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _FilterPill(
-                    label: context.tr('All', 'الكل'),
-                    selected: _filterType == null,
-                    color: cs.primary,
-                    onTap: () => setState(() => _filterType = null),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: Listener(
+              onPointerDown: (_) {
+                _filterUserInteracting = true;
+                _filterResumeTimer?.cancel();
+              },
+              onPointerUp: (_) {
+                _filterResumeTimer?.cancel();
+                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
+                  _filterUserInteracting = false;
+                });
+              },
+              onPointerCancel: (_) {
+                _filterResumeTimer?.cancel();
+                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
+                  _filterUserInteracting = false;
+                });
+              },
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: SingleChildScrollView(
+                  controller: _filterScrollCtrl,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (int copy = 0; copy < 2; copy++) ...[
+                        _FilterPill(
+                          label: context.tr('All', 'الكل'),
+                          selected: _filterType == null && _filterTag.isEmpty,
+                          color: cs.primary,
+                          onTap: () => setState(() {
+                            _filterType = null;
+                            _filterTag = '';
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterPill(
+                          label: context.tr('Personal', 'شخصي'),
+                          icon: Icons.person_outline,
+                          selected: _filterType == AlarmType.personal,
+                          color: cs.primary,
+                          onTap: () =>
+                              setState(() => _filterType = AlarmType.personal),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterPill(
+                          label: context.tr('Groups', 'مجموعات'),
+                          icon: Icons.groups_outlined,
+                          selected: _filterType == AlarmType.group,
+                          color: AppTheme.groupTeal,
+                          onTap: () => setState(() => _filterType = AlarmType.group),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterPill(
+                          label: context.tr('Buddy', 'صديق'),
+                          icon: Icons.people_outline,
+                          selected: _filterType == AlarmType.buddy,
+                          color: AppTheme.buddyPurple,
+                          onTap: () => setState(() => _filterType = AlarmType.buddy),
+                        ),
+                        const SizedBox(width: 8),
+                        for (final tag in const [
+                          ('medicine', 'Medicine', 'دواء'),
+                          ('work', 'Work', 'عمل'),
+                          ('worship', 'Worship', 'عبادات'),
+                          ('appointments', 'Appointments', 'مواعيد'),
+                        ]) ...[
+                          _FilterPill(
+                            label: context.tr(tag.$2, tag.$3),
+                            icon: Icons.label_outline_rounded,
+                            selected: _filterTag == tag.$1,
+                            color: cs.secondary,
+                            onTap: () => setState(
+                              () => _filterTag = _filterTag == tag.$1 ? '' : tag.$1,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
-                    label: context.tr('Personal', 'شخصي'),
-                    icon: Icons.person_outline,
-                    selected: _filterType == AlarmType.personal,
-                    color: cs.primary,
-                    onTap: () =>
-                        setState(() => _filterType = AlarmType.personal),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
-                    label: context.tr('Groups', 'مجموعات'),
-                    icon: Icons.groups_outlined,
-                    selected: _filterType == AlarmType.group,
-                    color: AppTheme.groupTeal,
-                    onTap: () => setState(() => _filterType = AlarmType.group),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
-                    label: context.tr('Buddy', 'صديق'),
-                    icon: Icons.people_outline,
-                    selected: _filterType == AlarmType.buddy,
-                    color: AppTheme.buddyPurple,
-                    onTap: () => setState(() => _filterType = AlarmType.buddy),
-                  ),
-                  const SizedBox(width: 8),
-                  for (final tag in const [
-                    ('medicine', 'Medicine', 'دواء'),
-                    ('work', 'Work', 'عمل'),
-                    ('worship', 'Worship', 'عبادات'),
-                    ('appointments', 'Appointments', 'مواعيد'),
-                  ]) ...[
-                    _FilterPill(
-                      label: context.tr(tag.$2, tag.$3),
-                      icon: Icons.label_outline_rounded,
-                      selected: _filterTag == tag.$1,
-                      color: cs.secondary,
-                      onTap: () => setState(
-                        () => _filterTag = _filterTag == tag.$1 ? '' : tag.$1,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -560,6 +707,9 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                 }).toList();
 
                 if (alarms.isEmpty) {
+                  final hasActiveFilter = _filterType != null ||
+                      _filterTag.isNotEmpty ||
+                      _searchQuery.isNotEmpty;
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -567,20 +717,22 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.alarm_add_rounded,
+                            hasActiveFilter
+                                ? Icons.filter_alt_off_rounded
+                                : Icons.alarm_add_rounded,
                             size: 56,
                             color: cs.primary.withOpacity(0.45),
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _filterType == null
+                            hasActiveFilter && allAlarms.isNotEmpty
                                 ? context.tr(
-                                    'No alarms yet. Tap + to create one.',
-                                    'لا توجد منبهات بعد. اضغط + لإضافة منبه.',
+                                    'No alarms match this filter (${allAlarms.length} alarms hidden).',
+                                    'لا توجد منبهات في هذا التصنيف (لديك ${allAlarms.length} منبّه مخفي بالفلتر).',
                                   )
                                 : context.tr(
-                                    'No alarms in this category yet.',
-                                    'لا توجد منبهات في هذا القسم بعد.',
+                                    'No alarms yet. Tap + to create one.',
+                                    'لا توجد منبهات بعد. اضغط + لإضافة منبه.',
                                   ),
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -588,6 +740,27 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                               color: cs.onSurfaceVariant,
                             ),
                           ),
+                          if (hasActiveFilter && allAlarms.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                setState(() {
+                                  _filterType = null;
+                                  _filterTag = '';
+                                  _searchCtrl.clear();
+                                  _searchQuery = '';
+                                  _showSearch = false;
+                                });
+                              },
+                              icon: const Icon(Icons.visibility_rounded, size: 18),
+                              label: Text(
+                                context.tr(
+                                  'Show All Alarms',
+                                  'إلغاء الفلتر وإظهار كل المنبهات',
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

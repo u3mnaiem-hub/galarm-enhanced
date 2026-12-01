@@ -679,7 +679,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     );
     if (picked != null && mounted) {
       setState(() {
-        _repeatFreq = RepeatFrequency.custom;
+        _repeatFreq = picked.frequency;
         _customInterval = picked.interval;
         _customUnit = picked.customUnit;
         _weekdays = [...picked.weekdays];
@@ -688,6 +688,160 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         _customPreset = picked.customPreset;
       });
     }
+  }
+
+  Future<DateTime?> _showBilingualDatePickerDialog(DateTime initialDate) async {
+    DateTime focusedMonth = DateTime(initialDate.year, initialDate.month, 1);
+    DateTime selected = DateTime(initialDate.year, initialDate.month, initialDate.day);
+    const dayNamesEn = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const dayNamesAr = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+
+    return showDialog<DateTime>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final cs = Theme.of(ctx).colorScheme;
+          final daysInMonth =
+              DateTime(focusedMonth.year, focusedMonth.month + 1, 0).day;
+          final firstOffset = focusedMonth.weekday % 7; // Sunday = 0 .. Saturday = 6
+          final today = DateTime.now();
+
+          return AlertDialog(
+            contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            titlePadding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  onPressed: () => setLocal(() {
+                    focusedMonth = DateTime(focusedMonth.year, focusedMonth.month - 1, 1);
+                  }),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.df('MMMM yyyy').format(focusedMonth),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      HijriDate.fromGregorian(selected).formatAr(),
+                      style: TextStyle(fontSize: 11, color: cs.primary, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  onPressed: () => setLocal(() {
+                    focusedMonth = DateTime(focusedMonth.year, focusedMonth.month + 1, 1);
+                  }),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 310,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Weekday header: English letter ABOVE Arabic letter
+                  Row(
+                    children: List.generate(
+                      7,
+                      (i) => Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              dayNamesEn[i],
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: cs.primary,
+                              ),
+                            ),
+                            Text(
+                              dayNamesAr[i],
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: firstOffset + daysInMonth,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
+                    ),
+                    itemBuilder: (_, idx) {
+                      if (idx < firstOffset) return const SizedBox.shrink();
+                      final dayNum = idx - firstOffset + 1;
+                      final cellDate = DateTime(focusedMonth.year, focusedMonth.month, dayNum);
+                      final isSel = cellDate.year == selected.year &&
+                          cellDate.month == selected.month &&
+                          cellDate.day == selected.day;
+                      final isToday = cellDate.year == today.year &&
+                          cellDate.month == today.month &&
+                          cellDate.day == today.day;
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setLocal(() => selected = cellDate),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSel ? cs.primary : null,
+                            borderRadius: BorderRadius.circular(10),
+                            border: isToday && !isSel
+                                ? Border.all(color: cs.primary, width: 1.4)
+                                : null,
+                          ),
+                          child: Text(
+                            '$dayNum',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isSel || isToday ? FontWeight.w800 : FontWeight.w500,
+                              color: isSel ? cs.onPrimary : null,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  final now = DateTime.now();
+                  Navigator.of(ctx).pop(DateTime(now.year, now.month, now.day));
+                },
+                child: Text(context.tr('Today', 'اليوم')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: Text(context.tr('Cancel', 'إلغاء')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(selected),
+                child: Text(context.tr('Select', 'اختيار')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -964,12 +1118,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _selectedDate,
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2100),
-                        );
+                        final picked = await _showBilingualDatePickerDialog(_selectedDate);
                         if (picked != null) {
                           setState(() => _selectedDate = picked);
                         }
