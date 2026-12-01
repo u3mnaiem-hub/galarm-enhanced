@@ -53,6 +53,14 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     PrayerName.isha: 0,
   };
   String _selectedAdhanSound = 'adhan_1';
+  // Optional per-prayer custom Adhan sound ('' = use global _selectedAdhanSound)
+  final Map<PrayerName, String> _perPrayerAdhanSounds = {
+    PrayerName.fajr: '',
+    PrayerName.dhuhr: '',
+    PrayerName.asr: '',
+    PrayerName.maghrib: '',
+    PrayerName.isha: '',
+  };
   bool _prayerMuteWhenSilent = true;
   String? _previewingAdhanKey;
   static const List<Map<String, String>> _adhanSoundOptions = [
@@ -110,6 +118,11 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           : 'adhan_1';
       for (final p in _enabledPrayers.keys) {
         _enabledPrayers[p] = prefs.getBool('prayer_enabled_${p.name}') ?? true;
+        final ps = prefs.getString('prayer_sound_${p.name}') ?? '';
+        _perPrayerAdhanSounds[p] =
+            const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4'].contains(ps)
+                ? ps
+                : '';
       }
     });
     if (autoOnline && cachedOnline == null) {
@@ -195,6 +208,9 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     for (final entry in _enabledPrayers.entries) {
       await prefs.setBool('prayer_enabled_${entry.key.name}', entry.value);
     }
+    for (final entry in _perPrayerAdhanSounds.entries) {
+      await prefs.setString('prayer_sound_${entry.key.name}', entry.value);
+    }
 
     final repo = ref.read(alarmRepositoryProvider);
     final uid = ref.read(currentUserIdProvider);
@@ -236,6 +252,11 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
       if (!target.isAfter(nowLocal)) {
         target = tomorrowTimes[p]!;
       }
+      final customSound = _perPrayerAdhanSounds[p] ?? '';
+      final effectiveSound =
+          const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4'].contains(customSound)
+              ? customSound
+              : _selectedAdhanSound;
       final titleAr = 'أذان ${PrayerTimesCalculator.labelAr(p)}';
       final alarm = Alarm(
         id: alarmId,
@@ -251,7 +272,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           ringDurationSeconds: 0,
           categoryTag: 'worship',
         ),
-        ringtoneUri: _selectedAdhanSound,
+        ringtoneUri: effectiveSound,
         volume: 1.0,
         gradualVolume: false,
         vibrate: true,
@@ -1045,6 +1066,47 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            isDense: true,
+                                            value: _perPrayerAdhanSounds[p] ?? '',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            ),
+                                            items: [
+                                              DropdownMenuItem(
+                                                value: '',
+                                                child: Text(
+                                                  context.tr(
+                                                    'Default Adhan',
+                                                    'الأذان الافتراضي',
+                                                  ),
+                                                ),
+                                              ),
+                                              for (final opt in _adhanSoundOptions)
+                                                DropdownMenuItem(
+                                                  value: opt['key']!,
+                                                  child: Text(
+                                                    context.isAr
+                                                        ? opt['ar']!
+                                                        : opt['en']!,
+                                                  ),
+                                                ),
+                                            ],
+                                            onChanged: (v) {
+                                              if (v != null) {
+                                                setState(() =>
+                                                    _perPrayerAdhanSounds[p] = v);
+                                                _applyPrayerAlerts(showSnack: false);
+                                              }
+                                            },
                                           ),
                                         ),
                                       ],
@@ -2194,7 +2256,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Text(
-              context.tr('About the App', 'عن التطبيق'),
+              context.tr('About App', 'عن التطبيق'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -2248,7 +2310,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      context.tr('About the App', 'عن التطبيق'),
+                      context.tr('About App', 'عن التطبيق'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
@@ -2258,9 +2320,12 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'تطبيق U3m alarm الاصدار الاول ١.٣ تطبيق منبه مرن يسمح بكل التخصيصات لتناسب احتياجاتك',
-                  style: TextStyle(
+                Text(
+                  context.tr(
+                    'U3m Alarm — a flexible, fully customizable alarm app designed to fit all your daily scheduling and reminder needs.',
+                    'تطبيق U3m alarm — تطبيق منبه مرن يسمح بكل التخصيصات لتناسب جميع احتياجاتك اليومية.',
+                  ),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13.5,
                     height: 1.65,
@@ -2277,19 +2342,22 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     color: Colors.white.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.code_rounded,
                         color: Colors.white,
                         size: 16,
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'تطوير/Yousry Mahmoud Naiem',
-                          style: TextStyle(
+                          context.tr(
+                            'Developed by: Yousry Mahmoud Naiem',
+                            'تطوير/ Yousry Mahmoud Naiem',
+                          ),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,

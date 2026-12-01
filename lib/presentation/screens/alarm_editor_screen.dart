@@ -305,12 +305,17 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
               children: [
                 DropdownButtonFormField<String>(
                   value: selectedCity.id,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: context.tr('City', 'المدينة')),
                   items: PrayerTimesCalculator.cities
                       .map(
                         (c) => DropdownMenuItem(
                           value: c.id,
-                          child: Text(context.isAr ? c.nameAr : c.nameEn),
+                          child: Text(
+                            context.isAr ? c.nameAr : c.nameEn,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -325,6 +330,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<PrayerName>(
                   value: selectedPrayer,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: context.tr('Prayer', 'الصلاة')),
                   items: PrayerName.values
                       .map(
@@ -334,6 +340,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                             context.isAr
                                 ? PrayerTimesCalculator.labelAr(p)
                                 : PrayerTimesCalculator.labelEn(p),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       )

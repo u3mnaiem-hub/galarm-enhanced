@@ -930,10 +930,16 @@ class AlarmRepository {
           target = tomorrowTimes[p]!;
         }
         final targetUtc = target.toUtc();
+        final perPrayerSound = prefs.getString('prayer_sound_${p.name}') ?? '';
+        final effectiveSoundKey =
+            const ['adhan_1', 'adhan_2', 'adhan_3', 'adhan_4']
+                    .contains(perPrayerSound)
+                ? perPrayerSound
+                : soundKey;
         // Only rewrite if the astronomical time shifted or sound/mute setting changed
         final diffSec = (existingRow.startAtUtc.toUtc().difference(targetUtc)).inSeconds.abs();
         if (diffSec < 30 &&
-            existingRow.ringtoneUri == soundKey &&
+            existingRow.ringtoneUri == effectiveSoundKey &&
             existingRow.ringOnVibrateSilent == !muteWhenSilent &&
             existingRow.notes == city.nameAr) {
           continue;
@@ -941,7 +947,7 @@ class AlarmRepository {
         final updated = _mapRowToAlarm(existingRow, const []).copyWith(
           notes: city.nameAr,
           startAtUtc: targetUtc,
-          ringtoneUri: soundKey,
+          ringtoneUri: effectiveSoundKey,
           ringOnVibrateSilent: !muteWhenSilent,
           state: AlarmState.upcoming,
           updatedAtUtc: DateTime.now().toUtc(),

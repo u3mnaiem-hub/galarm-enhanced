@@ -259,6 +259,55 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     }
   }
 
+  Future<void> _askDeleteAfterStopOrDone(
+    BuildContext context,
+    Alarm alarm, {
+    required bool isDoneAction,
+  }) async {
+    final isQuickTimer = alarm.id.startsWith('quick_timer_') ||
+        alarm.title.startsWith('Quick Timer (') ||
+        alarm.title.startsWith('مؤقّت سريع (');
+    if (isQuickTimer && !alarm.repeatRule.isRecurring) {
+      // Quick timers already auto-delete on Done
+      return;
+    }
+    if (!context.mounted) return;
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('Delete Alarm?', 'هل تريد حذف المنبّه؟')),
+        content: Text(
+          isDoneAction
+              ? context.tr(
+                  'Marked "${alarm.title}" as Done. Do you want to delete it from the list?',
+                  'تم إنهاء المنبّه «${alarm.title}». هل تريد حذفه من القائمة أم الإبقاء عليه؟',
+                )
+              : context.tr(
+                  'Turned off "${alarm.title}". Do you want to delete it from the list?',
+                  'تم إغلاق المنبّه «${alarm.title}». هل تريد حذفه من القائمة أم الإبقاء عليه؟',
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(context.tr('Keep', 'الإبقاء عليه')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(context.tr('Delete', 'حذف المنبّه')),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete == true) {
+      await ref.read(alarmRepositoryProvider).deleteAlarm(alarm.id);
+    }
+  }
+
   Color _accentForAlarm(Alarm alarm, ColorScheme cs, bool isMissed) {
     if (isMissed) return const Color(0xFFDC2626);
     if (!alarm.isEnabled) return cs.outline;
@@ -964,9 +1013,18 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                         label: context.tr('Done', 'تم'),
                                         color: const Color(0xFF059669),
                                         bold: true,
-                                        onTap: () => ref
-                                            .read(alarmRepositoryProvider)
-                                            .markOccurrenceDone(alarm),
+                                        onTap: () async {
+                                          await ref
+                                              .read(alarmRepositoryProvider)
+                                              .markOccurrenceDone(alarm);
+                                          if (context.mounted) {
+                                            await _askDeleteAfterStopOrDone(
+                                              context,
+                                              alarm,
+                                              isDoneAction: true,
+                                            );
+                                          }
+                                        },
                                       ),
                                       SizedBox(
                                         height: 24,
@@ -976,8 +1034,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                           child: Switch(
                                             value: alarm.isEnabled,
                                             activeColor: accent,
-                                            onChanged: (val) {
-                                              ref
+                                            onChanged: (val) async {
+                                              await ref
                                                   .read(alarmRepositoryProvider)
                                                   .saveAlarm(
                                                     alarm.copyWith(
@@ -987,6 +1045,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                                           : AlarmState.archived,
                                                     ),
                                                   );
+                                              if (!val && context.mounted) {
+                                                await _askDeleteAfterStopOrDone(
+                                                  context,
+                                                  alarm,
+                                                  isDoneAction: false,
+                                                );
+                                              }
                                             },
                                           ),
                                         ),
