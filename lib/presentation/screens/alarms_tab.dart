@@ -323,7 +323,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
         titlePadding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
         contentPadding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
         title: Text(
-          context.tr('Turn Off Daily Alarm', 'إيقاف المنبّه اليومي'),
+          context.tr('Turn Off Repeating Alarm', 'إيقاف المنبّه المتكرر'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         content: Column(
@@ -382,8 +382,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
           SnackBar(
             content: Text(
               context.tr(
-                'Paused "${alarm.title}" for 1 day (will ring tomorrow) ✓',
-                'تم إيقاف «${alarm.title}» ليوم واحد وسيعمل تلقائياً غداً ✓',
+                'Paused "${alarm.title}" for today (will resume on next scheduled day) ✓',
+                'تم إيقاف «${alarm.title}» لهذا اليوم وسيعمل تلقائياً في الموعد القادم ✓',
               ),
             ),
             duration: const Duration(seconds: 2),
@@ -1130,15 +1130,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             value: alarm.isEnabled,
                                             activeColor: accent,
                                             onChanged: (val) async {
-                                              final isDailyAlarm =
-                                                  alarm.repeatRule.frequency ==
-                                                          RepeatFrequency.daily ||
-                                                      (alarm.repeatRule.frequency ==
-                                                              RepeatFrequency.weekly &&
-                                                          alarm.repeatRule.weekdays
-                                                                  .length ==
-                                                              7);
-                                              if (!val && isDailyAlarm) {
+                                              if (!val &&
+                                                  alarm.repeatRule.isRecurring) {
                                                 await _handleDailyAlarmTurnOff(
                                                   context,
                                                   alarm,
