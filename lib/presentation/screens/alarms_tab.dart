@@ -308,6 +308,100 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     }
   }
 
+  /// Shown when turning off a daily-repeating alarm: offers 3 clear choices:
+  /// 1) Pause for 1 day (skip next occurrence, auto-resumes tomorrow)
+  /// 2) Keep off until turned back on manually ("استكمال بعد الإيقاف")
+  /// 3) Delete permanently ("حذف دائم")
+  Future<void> _handleDailyAlarmTurnOff(
+    BuildContext context,
+    Alarm alarm,
+  ) async {
+    if (!context.mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        titlePadding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+        contentPadding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+        title: Text(
+          context.tr('Turn Off Daily Alarm', 'إيقاف المنبّه اليومي'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr(
+                'Choose how to stop "${alarm.title}":',
+                'اختر طريقة إيقاف المنبّه «${alarm.title}»:',
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(ctx).pop('pause_one_day'),
+              icon: const Icon(Icons.skip_next_rounded, size: 19),
+              label: Text(
+                context.tr('Pause for 1 Day', 'إيقاف ليوم'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(ctx).pop('resume_after_off'),
+              icon: const Icon(Icons.pause_circle_outline_rounded, size: 19),
+              label: Text(
+                context.tr('Resume After Turning On', 'استكمال بعد الإيقاف'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop('delete_forever'),
+              icon: const Icon(Icons.delete_forever_rounded, size: 19),
+              label: Text(
+                context.tr('Delete Permanently', 'حذف دائم'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == null) return;
+    final repo = ref.read(alarmRepositoryProvider);
+    if (choice == 'pause_one_day') {
+      await repo.skipNextOccurrence(alarm);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Paused "${alarm.title}" for 1 day (will ring tomorrow) ✓',
+                'تم إيقاف «${alarm.title}» ليوم واحد وسيعمل تلقائياً غداً ✓',
+              ),
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } else if (choice == 'resume_after_off') {
+      await repo.saveAlarm(
+        alarm.copyWith(
+          isEnabled: false,
+          state: AlarmState.archived,
+        ),
+      );
+    } else if (choice == 'delete_forever') {
+      await repo.deleteAlarm(alarm.id);
+    }
+  }
+
   Color _accentForAlarm(Alarm alarm, ColorScheme cs, bool isMissed) {
     if (isMissed) return const Color(0xFFDC2626);
     if (!alarm.isEnabled) return cs.outline;
@@ -1036,6 +1130,21 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                             value: alarm.isEnabled,
                                             activeColor: accent,
                                             onChanged: (val) async {
+                                              final isDailyAlarm =
+                                                  alarm.repeatRule.frequency ==
+                                                          RepeatFrequency.daily ||
+                                                      (alarm.repeatRule.frequency ==
+                                                              RepeatFrequency.weekly &&
+                                                          alarm.repeatRule.weekdays
+                                                                  .length ==
+                                                              7);
+                                              if (!val && isDailyAlarm) {
+                                                await _handleDailyAlarmTurnOff(
+                                                  context,
+                                                  alarm,
+                                                );
+                                                return;
+                                              }
                                               await ref
                                                   .read(alarmRepositoryProvider)
                                                   .saveAlarm(

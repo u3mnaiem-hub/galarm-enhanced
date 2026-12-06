@@ -1,7 +1,7 @@
 name: galarm_enhanced
 description: G-Alarm Enhanced (PulseRing) - Social Alarm Clock, Group Events & Reminders.
 publish_to: "none"
-version: 1.6.5+37
+version: 1.6.6+38
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
