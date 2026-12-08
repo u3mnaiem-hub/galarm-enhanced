@@ -54,8 +54,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
   bool _micPermissionDenied = false;
 
   // TTS -> auto-listen coordination
-  bool _listenAfterTts = false;
-  Timer? _ttsFallbackTimer;
+  int _speakSeq = 0;
 
   String _statusMessage =
       'اتكلم براحتك.. مثلاً: "فكرني بكره الساعة ٧ الصبح اخد الدوا"';
@@ -102,7 +101,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
 
   @override
   void dispose() {
-    _ttsFallbackTimer?.cancel();
+    _speakSeq++;
     _sub?.cancel();
     _pulseCtrl.dispose();
     _textFallbackCtrl.dispose();
@@ -128,19 +127,16 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
     required bool listenAfter,
   }) async {
     final voice = ref.read(nativeVoiceChannelProvider);
-    _ttsFallbackTimer?.cancel();
+    final mySeq = ++_speakSeq;
     final shouldListen =
         listenAfter && _activeEngine != VoiceEngineChoice.textFallback;
-    _listenAfterTts = shouldListen;
-    await voice.speak(text, language: _language);
-    if (shouldListen) {
-      final estMs = (text.length * 75).clamp(2200, 6500);
-      _ttsFallbackTimer = Timer(Duration(milliseconds: estMs), () {
-        if (mounted && _listenAfterTts) {
-          _listenAfterTts = false;
-          _startListening(resetTranscript: true);
-        }
-      });
+    final completed = await voice.speakAndWait(text, language: _language);
+    if (!mounted || _isSavingOrSaved || mySeq != _speakSeq) return;
+    if (shouldListen && completed) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (mounted && !_isSavingOrSaved && mySeq == _speakSeq) {
+        await _startListening(resetTranscript: true);
+      }
     }
   }
 
@@ -193,8 +189,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
       return;
     }
 
-    _ttsFallbackTimer?.cancel();
-    _listenAfterTts = false;
+    _speakSeq++;
     await voice.stopSpeaking();
 
     setState(() {
@@ -278,12 +273,6 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
     if (!mounted || _isSavingOrSaved) return;
 
     if (e.type == 'tts_done') {
-      _ttsFallbackTimer?.cancel();
-      if (_listenAfterTts) {
-        _listenAfterTts = false;
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        if (mounted) await _startListening(resetTranscript: true);
-      }
       return;
     }
 
@@ -583,8 +572,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
     if (dt == null) return;
 
     _isSavingOrSaved = true;
-    _ttsFallbackTimer?.cancel();
-    _listenAfterTts = false;
+    _speakSeq++;
 
     final voice = ref.read(nativeVoiceChannelProvider);
     try {
@@ -617,11 +605,22 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
 
     _resetDraft();
 
+    if (mounted) {
+      setState(() {
+        _phase = _VoicePhase.saved;
+        _statusMessage = reply;
+      });
+    }
+
     bool arabicTtsReady = false;
     try {
       arabicTtsReady = await voice.isArabicTtsAvailable();
       if (arabicTtsReady) {
-        await voice.speak(reply, language: _language);
+        // Brief pause so SpeechRecognizer releases mic audio focus before TTS speaks
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await voice.speakAndWait(reply, language: _language);
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
       }
     } catch (_) {}
 
@@ -954,6 +953,15 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
               const SizedBox(height: 10),
             ],
 
+            if (_phase == _VoicePhase.saved) ...[
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Color(0xFF059669),
+                size: 40,
+              ),
+              const SizedBox(height: 8),
+            ],
+
             // Status / prompt message
             Text(
               _statusMessage,
@@ -964,7 +972,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
             ),
 
             // Text-input fallback (shown automatically when speech is unavailable or toggled manually)
-            if (_showTextFallback) ...[
+            if (_showTextFallback && !_isSavingOrSaved) ...[
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -993,51 +1001,53 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
             const SizedBox(height: 16),
 
             // Controls: Mic + Manual "Done / تم" button while listening
-            if (_micPermissionDenied)
-              FilledButton.icon(
-                onPressed: () => _startListening(resetTranscript: true),
-                icon: const Icon(Icons.mic),
-                label: Text(
-                  context.tr('Grant Mic Permission', 'منح صلاحية الميكروفون'),
-                ),
-              )
-            else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (isListening) ...[
-                    FilledButton.icon(
-                      onPressed: _finishSpeakingManually,
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: Text(context.tr('Done', 'تم')),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                  ],
-                  FloatingActionButton(
-                    backgroundColor:
-                        isListening ? const Color(0xFFDC2626) : cs.primary,
-                    foregroundColor: Colors.white,
-                    onPressed: isListening
-                        ? () async {
-                            await ref
-                                .read(nativeVoiceChannelProvider)
-                                .cancelListening();
-                            if (mounted) {
-                              setState(() {
-                                _phase = _VoicePhase.idle;
-                                _statusMessage = 'تم إيقاف الاستماع.';
-                              });
-                            }
-                          }
-                        : () => _startListening(resetTranscript: true),
-                    child: Icon(isListening ? Icons.stop : Icons.mic),
+            if (!_isSavingOrSaved) ...[
+              if (_micPermissionDenied)
+                FilledButton.icon(
+                  onPressed: () => _startListening(resetTranscript: true),
+                  icon: const Icon(Icons.mic),
+                  label: Text(
+                    context.tr('Grant Mic Permission', 'منح صلاحية الميكروفون'),
                   ),
-                ],
-              ),
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (isListening) ...[
+                      FilledButton.icon(
+                        onPressed: _finishSpeakingManually,
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: Text(context.tr('Done', 'تم')),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF059669),
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    FloatingActionButton(
+                      backgroundColor:
+                          isListening ? const Color(0xFFDC2626) : cs.primary,
+                      foregroundColor: Colors.white,
+                      onPressed: isListening
+                          ? () async {
+                              await ref
+                                  .read(nativeVoiceChannelProvider)
+                                  .cancelListening();
+                              if (mounted) {
+                                setState(() {
+                                  _phase = _VoicePhase.idle;
+                                  _statusMessage = 'تم إيقاف الاستماع.';
+                                });
+                              }
+                            }
+                          : () => _startListening(resetTranscript: true),
+                      child: Icon(isListening ? Icons.stop : Icons.mic),
+                    ),
+                  ],
+                ),
+            ],
           ],
         ),
       ),

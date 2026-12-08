@@ -87,7 +87,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
           builder: (_) => const VoiceAssistantSheet(),
         );
         if (savedAlarm != null) {
-          await Future.delayed(const Duration(milliseconds: 1400));
+          // VoiceAssistantSheet already waits for the full TTS confirmation to finish
+          // before popping; keep a short grace pause for the sheet close animation.
+          await Future.delayed(const Duration(milliseconds: 350));
           await ref.read(nativeAlarmChannelProvider).finishAndRemoveTask();
         }
       }

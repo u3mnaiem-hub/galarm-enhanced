@@ -38,6 +38,11 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
     private var activeEngine: String = "online"
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var ttsInitialized = false
+    private val ttsInitWaiters = mutableListOf<() -> Unit>()
+    private var currentUtteranceId: String? = null
+    private var pendingSpeakResult: MethodChannel.Result? = null
+    private var pendingSpeakTimeout: Runnable? = null
     private var eventSink: EventChannel.EventSink? = null
 
     private val voskEngine: VoskOfflineEngine by lazy {
@@ -49,6 +54,7 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
             tts = TextToSpeech(appContext, this)
         } catch (_: Throwable) {
             ttsReady = false
+            ttsInitialized = true
         }
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.galarmenhanced/voice_events")
@@ -146,20 +152,34 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
                     "speak" -> {
                         val text = call.argument<String>("text") ?: ""
                         val lang = call.argument<String>("language") ?: DEFAULT_LOCALE
-                        speak(text, lang)
+                        runWhenTtsInitialized {
+                            speakInternal(text, lang, waitResult = null)
+                        }
                         result.success(true)
                     }
+                    "speakAndWait" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val lang = call.argument<String>("language") ?: DEFAULT_LOCALE
+                        runWhenTtsInitialized {
+                            speakInternal(text, lang, waitResult = result)
+                        }
+                    }
                     "isArabicTtsAvailable" -> {
-                        result.success(isArabicTtsAvailable())
+                        runWhenTtsInitialized {
+                            result.success(isArabicTtsAvailable())
+                        }
                     }
                     "installArabicTtsVoice" -> {
                         openInstallArabicTtsVoice()
                         result.success(true)
                     }
                     "stopSpeaking" -> {
-                        try {
-                            tts?.stop()
-                        } catch (_: Throwable) {}
+                        mainHandler.post {
+                            finishPendingSpeakOnMain(false)
+                            try {
+                                tts?.stop()
+                            } catch (_: Throwable) {}
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -403,24 +423,100 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
         }
     }
 
+    private fun finishPendingSpeakOnMain(completed: Boolean) {
+        pendingSpeakTimeout?.let { mainHandler.removeCallbacks(it) }
+        pendingSpeakTimeout = null
+        val res = pendingSpeakResult
+        pendingSpeakResult = null
+        currentUtteranceId = null
+        try {
+            res?.success(completed)
+        } catch (_: Throwable) {}
+    }
+
+    private fun runWhenTtsInitialized(timeoutMs: Long = 1500L, action: () -> Unit) {
+        mainHandler.post {
+            if (ttsInitialized || tts == null) {
+                action()
+                return@post
+            }
+            var executed = false
+            val guarded = {
+                if (!executed) {
+                    executed = true
+                    action()
+                }
+            }
+            ttsInitWaiters.add(guarded)
+            mainHandler.postDelayed({ guarded() }, timeoutMs)
+        }
+    }
+
     override fun onInit(status: Int) {
-        ttsReady = status == TextToSpeech.SUCCESS
-        if (ttsReady) {
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) {
-                    emitEvent(mapOf("type" to "tts_done"))
-                }
+        mainHandler.post {
+            ttsReady = status == TextToSpeech.SUCCESS
+            ttsInitialized = true
+            if (ttsReady) {
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
 
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    emitEvent(mapOf("type" to "tts_done"))
-                }
+                    override fun onDone(utteranceId: String?) {
+                        mainHandler.post {
+                            val expectedId = currentUtteranceId
+                            if (utteranceId != null && expectedId != null && utteranceId != expectedId) {
+                                return@post
+                            }
+                            emitEvent(mapOf("type" to "tts_done"))
+                            if (pendingSpeakResult != null) {
+                                mainHandler.postDelayed({
+                                    if (currentUtteranceId == expectedId) {
+                                        finishPendingSpeakOnMain(true)
+                                    }
+                                }, 350L)
+                            } else {
+                                currentUtteranceId = null
+                            }
+                        }
+                    }
 
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    emitEvent(mapOf("type" to "tts_done"))
-                }
-            })
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                        mainHandler.post {
+                            val expectedId = currentUtteranceId
+                            if (utteranceId != null && expectedId != null && utteranceId != expectedId) {
+                                return@post
+                            }
+                            emitEvent(mapOf("type" to "tts_done"))
+                            finishPendingSpeakOnMain(false)
+                        }
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        mainHandler.post {
+                            val expectedId = currentUtteranceId
+                            if (utteranceId != null && expectedId != null && utteranceId != expectedId) {
+                                return@post
+                            }
+                            emitEvent(mapOf("type" to "tts_done"))
+                            finishPendingSpeakOnMain(false)
+                        }
+                    }
+
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        mainHandler.post {
+                            val expectedId = currentUtteranceId
+                            if (utteranceId != null && expectedId != null && utteranceId != expectedId) {
+                                return@post
+                            }
+                            emitEvent(mapOf("type" to "tts_done"))
+                            finishPendingSpeakOnMain(false)
+                        }
+                    }
+                })
+            }
+            val waiters = ttsInitWaiters.toList()
+            ttsInitWaiters.clear()
+            waiters.forEach { it() }
         }
     }
 
@@ -493,9 +589,15 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
         return primary
     }
 
-    private fun speak(text: String, languageTag: String) {
+    private fun speakInternal(
+        text: String,
+        languageTag: String,
+        waitResult: MethodChannel.Result?,
+    ) {
+        finishPendingSpeakOnMain(false)
         if (!ttsReady || text.isBlank()) {
             emitEvent(mapOf("type" to "tts_done"))
+            try { waitResult?.success(false) } catch (_: Throwable) {}
             return
         }
         try {
@@ -505,18 +607,33 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
                 // Do not let an English TTS engine read only the digits in English
                 emitEvent(mapOf("type" to "tts_arabic_missing"))
                 emitEvent(mapOf("type" to "tts_done"))
+                try { waitResult?.success(false) } catch (_: Throwable) {}
                 return
             }
             tts?.language = locale
             tts?.setSpeechRate(0.95f)
             tts?.setPitch(1.0f)
-            val params = Bundle()
-            val result = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, "u3m_tts_${System.currentTimeMillis()}")
-            if (result != TextToSpeech.SUCCESS) {
+            val utteranceId = "u3m_tts_${System.nanoTime()}"
+            currentUtteranceId = utteranceId
+            pendingSpeakResult = waitResult
+            if (waitResult != null) {
+                val timeoutMs = (text.length * 180L).coerceIn(7000L, 22000L)
+                val timeoutRunnable = Runnable {
+                    if (currentUtteranceId == utteranceId) {
+                        finishPendingSpeakOnMain(false)
+                    }
+                }
+                pendingSpeakTimeout = timeoutRunnable
+                mainHandler.postDelayed(timeoutRunnable, timeoutMs)
+            }
+            val speakRes = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), utteranceId)
+            if (speakRes != TextToSpeech.SUCCESS) {
                 emitEvent(mapOf("type" to "tts_done"))
+                finishPendingSpeakOnMain(false)
             }
         } catch (_: Throwable) {
             emitEvent(mapOf("type" to "tts_done"))
+            finishPendingSpeakOnMain(false)
         }
     }
 
@@ -684,7 +801,10 @@ class VoiceAssistantChannel(private val activity: Activity) : TextToSpeech.OnIni
     }
 
     fun dispose() {
-        mainHandler.post { destroyRecognizer() }
+        mainHandler.post {
+            finishPendingSpeakOnMain(false)
+            destroyRecognizer()
+        }
         voskEngine.dispose()
         try {
             tts?.stop()

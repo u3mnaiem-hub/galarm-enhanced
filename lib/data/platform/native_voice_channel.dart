@@ -198,6 +198,22 @@ class NativeVoiceChannel {
     await _method.invokeMethod('speak', {'text': text, 'language': language});
   }
 
+  /// Speaks [text] and waits until Android TTS finishes speaking completely
+  /// (including trailing audio drain), returning true if completed cleanly.
+  Future<bool> speakAndWait(String text, {String language = 'ar-EG'}) async {
+    try {
+      return await _method
+              .invokeMethod<bool>('speakAndWait', {
+                'text': text,
+                'language': language,
+              })
+              .timeout(const Duration(seconds: 24), onTimeout: () => false) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> isArabicTtsAvailable() async {
     try {
       return await _method.invokeMethod<bool>('isArabicTtsAvailable') ?? false;
