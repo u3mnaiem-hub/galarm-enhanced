@@ -102,7 +102,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Masrofy Blue Rounded-Square Mic (No Border, White Mic) -->
+            <!-- Masrofy Smart Floating Voice Assistant Circular Mic (Replaces Old Button) -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -115,7 +115,7 @@
                     android:layout_width="42dp"
                     android:layout_height="42dp"
                     android:background="@drawable/widget_masrofy_mic_bg"
-                    android:contentDescription="Masrofy Voice Expense"
+                    android:contentDescription="Masrofy Smart Voice Assistant"
                     android:padding="9dp"
                     android:scaleType="centerInside"
                     android:src="@android:drawable/ic_btn_speak_now"
@@ -125,8 +125,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="مصروفي"
-                    android:textColor="#DBEAFE"
+                    android:text="مساعد مصروفي"
+                    android:textColor="#A7F3D0"
                     android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>

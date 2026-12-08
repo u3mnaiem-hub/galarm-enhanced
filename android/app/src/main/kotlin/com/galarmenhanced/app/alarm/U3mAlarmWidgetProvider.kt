@@ -22,13 +22,22 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_OPEN_MASROFY) {
             try {
-                // First try deep link masrofy://voice to open Masrofy's verified voice expense flow directly
-                val deepLink = Intent(Intent.ACTION_VIEW, Uri.parse("masrofy://voice")).apply {
+                // First try deep link masrofy://assistant to open Masrofy's new Smart Floating Voice Assistant directly
+                val assistantLink = Intent(Intent.ACTION_VIEW, Uri.parse("masrofy://assistant")).apply {
                     setPackage("com.masrofy.app")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
-                if (deepLink.resolveActivity(context.packageManager) != null) {
-                    context.startActivity(deepLink)
+                if (assistantLink.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(assistantLink)
+                    return
+                }
+                // Fallback to masrofy://voice if an older version is installed
+                val voiceLink = Intent(Intent.ACTION_VIEW, Uri.parse("masrofy://voice")).apply {
+                    setPackage("com.masrofy.app")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                if (voiceLink.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(voiceLink)
                     return
                 }
                 val launch = context.packageManager.getLaunchIntentForPackage("com.masrofy.app")
