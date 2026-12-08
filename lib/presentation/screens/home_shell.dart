@@ -10,6 +10,7 @@ import '../../data/remote/fcm_alarm_service.dart';
 import '../../data/remote/firestore_service.dart';
 import '../../domain/entities/alarm.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_theme.dart';
 import 'alarms_tab.dart';
 import 'buddies_screen.dart';
 import 'groups_screen.dart';
@@ -356,6 +357,109 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
     final notifs = ref.watch(notificationsStreamProvider).valueOrNull ?? const [];
     final unreadCount = notifs.where((n) => !n.isRead).length;
+    final navGrad = AppTheme.navBarGradientOf(context);
+    final accentGrad = AppTheme.accentGradientOf(context);
+
+    final Widget navBar = NavigationBar(
+      selectedIndex: _index,
+      onDestinationSelected: (i) => setState(() => _index = i),
+      backgroundColor: navGrad != null ? Colors.transparent : null,
+      surfaceTintColor: navGrad != null ? Colors.transparent : null,
+      elevation: navGrad != null ? 0 : null,
+      destinations: [
+        NavigationDestination(
+          icon: const Icon(Icons.alarm_outlined),
+          selectedIcon: const Icon(Icons.alarm),
+          label: context.tr('Alarms', 'المنبهات'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.people_outline),
+          selectedIcon: const Icon(Icons.people_alt_rounded),
+          label: context.tr('Buddies', 'الأصدقاء'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.groups_outlined),
+          selectedIcon: const Icon(Icons.groups),
+          label: context.tr('Groups', 'المجموعات'),
+        ),
+        NavigationDestination(
+          icon: Badge.count(
+            count: unreadCount,
+            isLabelVisible: unreadCount > 0,
+            child: const Icon(Icons.notifications_outlined),
+          ),
+          selectedIcon: Badge.count(
+            count: unreadCount,
+            isLabelVisible: unreadCount > 0,
+            child: const Icon(Icons.notifications),
+          ),
+          label: context.tr('Notifications', 'الإشعارات'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.settings_outlined),
+          selectedIcon: const Icon(Icons.settings),
+          label: context.tr('Settings', 'الإعدادات'),
+        ),
+      ],
+    );
+
+    final Widget newAlarmButton = accentGrad != null
+        ? Container(
+            decoration: BoxDecoration(
+              gradient: accentGrad,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.36),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AlarmEditorScreen()),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_alarm, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        context.tr('New Alarm', 'منبه جديد'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          )
+        : FloatingActionButton.extended(
+            heroTag: 'new_alarm_fab',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AlarmEditorScreen()),
+              );
+            },
+            icon: const Icon(Icons.add_alarm),
+            label: Text(context.tr('New Alarm', 'منبه جديد')),
+          );
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
@@ -366,58 +470,27 @@ class _HomeShellState extends ConsumerState<HomeShell>
               children: [
                 _buildRedMicButton(context),
                 const SizedBox(height: 14),
-                FloatingActionButton.extended(
-                  heroTag: 'new_alarm_fab',
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AlarmEditorScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.add_alarm),
-                  label: Text(context.tr('New Alarm', 'منبه جديد')),
-                ),
+                newAlarmButton,
               ],
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.alarm_outlined),
-            selectedIcon: const Icon(Icons.alarm),
-            label: context.tr('Alarms', 'المنبهات'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.people_outline),
-            selectedIcon: const Icon(Icons.people_alt_rounded),
-            label: context.tr('Buddies', 'الأصدقاء'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.groups_outlined),
-            selectedIcon: const Icon(Icons.groups),
-            label: context.tr('Groups', 'المجموعات'),
-          ),
-          NavigationDestination(
-            icon: Badge.count(
-              count: unreadCount,
-              isLabelVisible: unreadCount > 0,
-              child: const Icon(Icons.notifications_outlined),
-            ),
-            selectedIcon: Badge.count(
-              count: unreadCount,
-              isLabelVisible: unreadCount > 0,
-              child: const Icon(Icons.notifications),
-            ),
-            label: context.tr('Notifications', 'الإشعارات'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
-            label: context.tr('Settings', 'الإعدادات'),
-          ),
-        ],
-      ),
+      bottomNavigationBar: navGrad != null
+          ? Container(
+              decoration: BoxDecoration(
+                gradient: navGrad,
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withOpacity(0.35),
+                    width: 0.8,
+                  ),
+                ),
+              ),
+              child: navBar,
+            )
+          : navBar,
     );
   }
 }

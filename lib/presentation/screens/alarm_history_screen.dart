@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/local/app_database.dart';
 import '../../domain/entities/alarm.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_theme.dart';
 
 class AlarmHistoryScreen extends ConsumerStatefulWidget {
   final Alarm alarm;
@@ -32,8 +33,13 @@ class _AlarmHistoryScreenState extends ConsumerState<AlarmHistoryScreen> {
     final alarm = widget.alarm;
 
     return Scaffold(
-      appBar: AppBar(title: Text('${alarm.title} • ${context.tr('History', 'السجل')}')),
-      body: FutureBuilder<List<AlarmOccurrencesTableData>>(
+      appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
+        title: Text('${alarm.title} • ${context.tr('History', 'السجل')}'),
+      ),
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        FutureBuilder<List<AlarmOccurrencesTableData>>(
         future: _historyFuture,
         builder: (context, snap) {
           if (!snap.hasData) {
@@ -91,6 +97,7 @@ class _AlarmHistoryScreenState extends ConsumerState<AlarmHistoryScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

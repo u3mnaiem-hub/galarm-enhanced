@@ -25,6 +25,12 @@ enum AppColorTheme {
   pistachioLight,
   lilacCloud,
   cloudSilver,
+  cottonCandy,
+  vanillaCream,
+  morningDew,
+  apricotGlow,
+  roseQuartz,
+  glacierWhite,
 }
 
 class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
@@ -32,12 +38,18 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
   final LinearGradient? appBarGradient;
   final LinearGradient? scaffoldGradient;
   final LinearGradient? pillGradient;
+  final LinearGradient? cardGradient;
+  final LinearGradient? navBarGradient;
+  final LinearGradient? accentGradient;
 
   const U3mGradientTheme({
     required this.style,
     this.appBarGradient,
     this.scaffoldGradient,
     this.pillGradient,
+    this.cardGradient,
+    this.navBarGradient,
+    this.accentGradient,
   });
 
   @override
@@ -46,12 +58,18 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
     LinearGradient? appBarGradient,
     LinearGradient? scaffoldGradient,
     LinearGradient? pillGradient,
+    LinearGradient? cardGradient,
+    LinearGradient? navBarGradient,
+    LinearGradient? accentGradient,
   }) {
     return U3mGradientTheme(
       style: style ?? this.style,
       appBarGradient: appBarGradient ?? this.appBarGradient,
       scaffoldGradient: scaffoldGradient ?? this.scaffoldGradient,
       pillGradient: pillGradient ?? this.pillGradient,
+      cardGradient: cardGradient ?? this.cardGradient,
+      navBarGradient: navBarGradient ?? this.navBarGradient,
+      accentGradient: accentGradient ?? this.accentGradient,
     );
   }
 
@@ -63,6 +81,9 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
       appBarGradient: LinearGradient.lerp(appBarGradient, other.appBarGradient, t),
       scaffoldGradient: LinearGradient.lerp(scaffoldGradient, other.scaffoldGradient, t),
       pillGradient: LinearGradient.lerp(pillGradient, other.pillGradient, t),
+      cardGradient: LinearGradient.lerp(cardGradient, other.cardGradient, t),
+      navBarGradient: LinearGradient.lerp(navBarGradient, other.navBarGradient, t),
+      accentGradient: LinearGradient.lerp(accentGradient, other.accentGradient, t),
     );
   }
 }
@@ -76,8 +97,10 @@ class AppThemePalette {
   final Color secondaryLight;
   final Color appBarLight;
   final Color appBarForegroundLight;
+  final Color? gradientMidLight;
   final Color gradientEndLight;
   final Color scaffoldLight;
+  final Color? scaffoldGradientMidLight;
   final Color scaffoldGradientEndLight;
   final Color primaryDark;
   final Color secondaryDark;
@@ -96,8 +119,10 @@ class AppThemePalette {
     required this.secondaryLight,
     required this.appBarLight,
     this.appBarForegroundLight = Colors.white,
+    this.gradientMidLight,
     required this.gradientEndLight,
     required this.scaffoldLight,
+    this.scaffoldGradientMidLight,
     required this.scaffoldGradientEndLight,
     required this.primaryDark,
     required this.secondaryDark,
@@ -127,7 +152,7 @@ class AppTheme {
       appBarLight: Color(0xFF0F2B66),
       gradientEndLight: Color(0xFF0284C7),
       scaffoldLight: Color(0xFFEFF3F9),
-      scaffoldGradientEndLight: Color(0xFFDBEAFE),
+      scaffoldGradientEndLight: Color(0xFFBFDBFE),
       primaryDark: Color(0xFF60A5FA),
       secondaryDark: Color(0xFF38BDF8),
       appBarDark: Color(0xFF0E1A33),
@@ -145,7 +170,7 @@ class AppTheme {
       appBarLight: Color(0xFF064E3B),
       gradientEndLight: Color(0xFF0D9488),
       scaffoldLight: Color(0xFFECFDF5),
-      scaffoldGradientEndLight: Color(0xFFD1FAE5),
+      scaffoldGradientEndLight: Color(0xFFA7F3D0),
       primaryDark: Color(0xFF34D399),
       secondaryDark: Color(0xFF2DD4BF),
       appBarDark: Color(0xFF062E24),
@@ -163,7 +188,7 @@ class AppTheme {
       appBarLight: Color(0xFF3B0764),
       gradientEndLight: Color(0xFF7C3AED),
       scaffoldLight: Color(0xFFF5F3FF),
-      scaffoldGradientEndLight: Color(0xFFEDE9FE),
+      scaffoldGradientEndLight: Color(0xFFDDD6FE),
       primaryDark: Color(0xFFA78BFA),
       secondaryDark: Color(0xFFC084FC),
       appBarDark: Color(0xFF230E3B),
@@ -181,7 +206,7 @@ class AppTheme {
       appBarLight: Color(0xFF7C2D12),
       gradientEndLight: Color(0xFFEA580C),
       scaffoldLight: Color(0xFFFFF7ED),
-      scaffoldGradientEndLight: Color(0xFFFFEDD5),
+      scaffoldGradientEndLight: Color(0xFFFED7AA),
       primaryDark: Color(0xFFFB923C),
       secondaryDark: Color(0xFFFBBF24),
       appBarDark: Color(0xFF3A1609),
@@ -199,7 +224,7 @@ class AppTheme {
       appBarLight: Color(0xFF881337),
       gradientEndLight: Color(0xFFE11D48),
       scaffoldLight: Color(0xFFFFF1F2),
-      scaffoldGradientEndLight: Color(0xFFFFE4E6),
+      scaffoldGradientEndLight: Color(0xFFFECDD3),
       primaryDark: Color(0xFFFB7185),
       secondaryDark: Color(0xFFF472B6),
       appBarDark: Color(0xFF3B0B1B),
@@ -217,7 +242,7 @@ class AppTheme {
       appBarLight: Color(0xFF134E4A),
       gradientEndLight: Color(0xFF0284C7),
       scaffoldLight: Color(0xFFF0FDFA),
-      scaffoldGradientEndLight: Color(0xFFCCFBF1),
+      scaffoldGradientEndLight: Color(0xFF99F6E4),
       primaryDark: Color(0xFF2DD4BF),
       secondaryDark: Color(0xFF38BDF8),
       appBarDark: Color(0xFF0B2E2C),
@@ -232,11 +257,14 @@ class AppTheme {
       nameAr: 'سماوي فاتح',
       isLightTheme: true,
       primaryLight: Color(0xFF0284C7),
-      secondaryLight: Color(0xFF38BDF8),
-      appBarLight: Color(0xFF0369A1),
-      gradientEndLight: Color(0xFF38BDF8),
-      scaffoldLight: Color(0xFFF0F9FF),
-      scaffoldGradientEndLight: Color(0xFFDBEAFE),
+      secondaryLight: Color(0xFF0D9488),
+      appBarLight: Color(0xFF7DD3FC),
+      appBarForegroundLight: Color(0xFF0C4A6E),
+      gradientMidLight: Color(0xFFBAE6FD),
+      gradientEndLight: Color(0xFF99F6E4),
+      scaffoldLight: Color(0xFFE0F2FE),
+      scaffoldGradientMidLight: Color(0xFFF0F9FF),
+      scaffoldGradientEndLight: Color(0xFFCCFBF1),
       primaryDark: Color(0xFF7DD3FC),
       secondaryDark: Color(0xFF38BDF8),
       appBarDark: Color(0xFF0C2D48),
@@ -250,12 +278,15 @@ class AppTheme {
       nameEn: 'Mint Light',
       nameAr: 'نعناعي فاتح',
       isLightTheme: true,
-      primaryLight: Color(0xFF10B981),
-      secondaryLight: Color(0xFF34D399),
-      appBarLight: Color(0xFF047857),
-      gradientEndLight: Color(0xFF34D399),
-      scaffoldLight: Color(0xFFF0FDF4),
-      scaffoldGradientEndLight: Color(0xFFD1FAE5),
+      primaryLight: Color(0xFF059669),
+      secondaryLight: Color(0xFF0284C7),
+      appBarLight: Color(0xFF6EE7B7),
+      appBarForegroundLight: Color(0xFF064E3B),
+      gradientMidLight: Color(0xFFA7F3D0),
+      gradientEndLight: Color(0xFFBAE6FD),
+      scaffoldLight: Color(0xFFD1FAE5),
+      scaffoldGradientMidLight: Color(0xFFECFDF5),
+      scaffoldGradientEndLight: Color(0xFFE0F2FE),
       primaryDark: Color(0xFF6EE7B7),
       secondaryDark: Color(0xFF34D399),
       appBarDark: Color(0xFF0B3529),
@@ -269,12 +300,15 @@ class AppTheme {
       nameEn: 'Soft Lavender',
       nameAr: 'لافندر فاتح',
       isLightTheme: true,
-      primaryLight: Color(0xFF8B5CF6),
-      secondaryLight: Color(0xFFA78BFA),
-      appBarLight: Color(0xFF5B21B6),
-      gradientEndLight: Color(0xFFA78BFA),
-      scaffoldLight: Color(0xFFFAF5FF),
-      scaffoldGradientEndLight: Color(0xFFF3E8FF),
+      primaryLight: Color(0xFF7C3AED),
+      secondaryLight: Color(0xFFEC4899),
+      appBarLight: Color(0xFFC4B5FD),
+      appBarForegroundLight: Color(0xFF3B0764),
+      gradientMidLight: Color(0xFFE9D5FF),
+      gradientEndLight: Color(0xFFFBCFE8),
+      scaffoldLight: Color(0xFFEDE9FE),
+      scaffoldGradientMidLight: Color(0xFFFAF5FF),
+      scaffoldGradientEndLight: Color(0xFFFCE7F3),
       primaryDark: Color(0xFFC4B5FD),
       secondaryDark: Color(0xFFA78BFA),
       appBarDark: Color(0xFF2B144A),
@@ -289,11 +323,14 @@ class AppTheme {
       nameAr: 'ذهبي فاتح',
       isLightTheme: true,
       primaryLight: Color(0xFFD97706),
-      secondaryLight: Color(0xFFF59E0B),
-      appBarLight: Color(0xFF92400E),
-      gradientEndLight: Color(0xFFF59E0B),
-      scaffoldLight: Color(0xFFFFFBEB),
-      scaffoldGradientEndLight: Color(0xFFFEF3C7),
+      secondaryLight: Color(0xFFEA580C),
+      appBarLight: Color(0xFFFDE047),
+      appBarForegroundLight: Color(0xFF713F12),
+      gradientMidLight: Color(0xFFFEF08A),
+      gradientEndLight: Color(0xFFFDBA74),
+      scaffoldLight: Color(0xFFFEF9C3),
+      scaffoldGradientMidLight: Color(0xFFFFFBEB),
+      scaffoldGradientEndLight: Color(0xFFFFEDD5),
       primaryDark: Color(0xFFFCD34D),
       secondaryDark: Color(0xFFFBBF24),
       appBarDark: Color(0xFF3B2108),
@@ -308,12 +345,14 @@ class AppTheme {
       nameAr: 'لؤلؤي ثلجي',
       isLightTheme: true,
       primaryLight: Color(0xFF2563EB),
-      secondaryLight: Color(0xFF38BDF8),
-      appBarLight: Color(0xFFDBEAFE),
+      secondaryLight: Color(0xFFA855F7),
+      appBarLight: Color(0xFF93C5FD),
       appBarForegroundLight: Color(0xFF0F2B66),
-      gradientEndLight: Color(0xFFE0F2FE),
-      scaffoldLight: Color(0xFFF8FAFC),
-      scaffoldGradientEndLight: Color(0xFFE0F2FE),
+      gradientMidLight: Color(0xFFE0F2FE),
+      gradientEndLight: Color(0xFFF5D0FE),
+      scaffoldLight: Color(0xFFDBEAFE),
+      scaffoldGradientMidLight: Color(0xFFF8FAFC),
+      scaffoldGradientEndLight: Color(0xFFFAE8FF),
       primaryDark: Color(0xFF93C5FD),
       secondaryDark: Color(0xFF7DD3FC),
       appBarDark: Color(0xFF0F2544),
@@ -328,12 +367,14 @@ class AppTheme {
       nameAr: 'خوخي ناعم',
       isLightTheme: true,
       primaryLight: Color(0xFFEA580C),
-      secondaryLight: Color(0xFFFB923C),
-      appBarLight: Color(0xFFFFEDD5),
+      secondaryLight: Color(0xFFE11D48),
+      appBarLight: Color(0xFFFDBA74),
       appBarForegroundLight: Color(0xFF7C2D12),
-      gradientEndLight: Color(0xFFFECDD3),
-      scaffoldLight: Color(0xFFFFFBF7),
-      scaffoldGradientEndLight: Color(0xFFFFEDD5),
+      gradientMidLight: Color(0xFFFFEDD5),
+      gradientEndLight: Color(0xFFFDA4AF),
+      scaffoldLight: Color(0xFFFFEDD5),
+      scaffoldGradientMidLight: Color(0xFFFFFBF7),
+      scaffoldGradientEndLight: Color(0xFFFFE4E6),
       primaryDark: Color(0xFFFDBA74),
       secondaryDark: Color(0xFFFDA4AF),
       appBarDark: Color(0xFF3D1C0E),
@@ -348,12 +389,14 @@ class AppTheme {
       nameAr: 'وردي فاتح',
       isLightTheme: true,
       primaryLight: Color(0xFFDB2777),
-      secondaryLight: Color(0xFFF472B6),
-      appBarLight: Color(0xFFFCE7F3),
+      secondaryLight: Color(0xFF8B5CF6),
+      appBarLight: Color(0xFFF9A8D4),
       appBarForegroundLight: Color(0xFF831843),
-      gradientEndLight: Color(0xFFF3E8FF),
-      scaffoldLight: Color(0xFFFFF7FA),
-      scaffoldGradientEndLight: Color(0xFFFCE7F3),
+      gradientMidLight: Color(0xFFFCE7F3),
+      gradientEndLight: Color(0xFFC4B5FD),
+      scaffoldLight: Color(0xFFFCE7F3),
+      scaffoldGradientMidLight: Color(0xFFFFF7FA),
+      scaffoldGradientEndLight: Color(0xFFEDE9FE),
       primaryDark: Color(0xFFF9A8D4),
       secondaryDark: Color(0xFFD8B4FE),
       appBarDark: Color(0xFF3D1029),
@@ -368,12 +411,14 @@ class AppTheme {
       nameAr: 'ليموني مشرق',
       isLightTheme: true,
       primaryLight: Color(0xFFCA8A04),
-      secondaryLight: Color(0xFFF59E0B),
-      appBarLight: Color(0xFFFEF9C3),
+      secondaryLight: Color(0xFF16A34A),
+      appBarLight: Color(0xFFFEF08A),
       appBarForegroundLight: Color(0xFF713F12),
-      gradientEndLight: Color(0xFFFFEDD5),
-      scaffoldLight: Color(0xFFFFFDF4),
-      scaffoldGradientEndLight: Color(0xFFFEF3C7),
+      gradientMidLight: Color(0xFFFEF9C3),
+      gradientEndLight: Color(0xFFBBF7D0),
+      scaffoldLight: Color(0xFFFEF9C3),
+      scaffoldGradientMidLight: Color(0xFFFFFDF4),
+      scaffoldGradientEndLight: Color(0xFFDCFCE7),
       primaryDark: Color(0xFFFDE047),
       secondaryDark: Color(0xFFFDBA74),
       appBarDark: Color(0xFF3A2A08),
@@ -388,12 +433,14 @@ class AppTheme {
       nameAr: 'أكوا فاتح',
       isLightTheme: true,
       primaryLight: Color(0xFF0891B2),
-      secondaryLight: Color(0xFF22D3EE),
-      appBarLight: Color(0xFFCFFAFE),
+      secondaryLight: Color(0xFF6366F1),
+      appBarLight: Color(0xFF67E8F9),
       appBarForegroundLight: Color(0xFF164E63),
-      gradientEndLight: Color(0xFFDBEAFE),
-      scaffoldLight: Color(0xFFF4FEFF),
-      scaffoldGradientEndLight: Color(0xFFE0F2FE),
+      gradientMidLight: Color(0xFFCFFAFE),
+      gradientEndLight: Color(0xFFA5B4FC),
+      scaffoldLight: Color(0xFFCFFAFE),
+      scaffoldGradientMidLight: Color(0xFFF0FDFA),
+      scaffoldGradientEndLight: Color(0xFFE0E7FF),
       primaryDark: Color(0xFF67E8F9),
       secondaryDark: Color(0xFF7DD3FC),
       appBarDark: Color(0xFF0B323D),
@@ -408,12 +455,14 @@ class AppTheme {
       nameAr: 'فستقي فاتح',
       isLightTheme: true,
       primaryLight: Color(0xFF16A34A),
-      secondaryLight: Color(0xFF4ADE80),
-      appBarLight: Color(0xFFDCFCE7),
+      secondaryLight: Color(0xFFCA8A04),
+      appBarLight: Color(0xFF86EFAC),
       appBarForegroundLight: Color(0xFF14532D),
-      gradientEndLight: Color(0xFFCCFBF1),
-      scaffoldLight: Color(0xFFF6FEF9),
-      scaffoldGradientEndLight: Color(0xFFDCFCE7),
+      gradientMidLight: Color(0xFFDCFCE7),
+      gradientEndLight: Color(0xFFFEF08A),
+      scaffoldLight: Color(0xFFDCFCE7),
+      scaffoldGradientMidLight: Color(0xFFF7FEE7),
+      scaffoldGradientEndLight: Color(0xFFFEF9C3),
       primaryDark: Color(0xFF86EFAC),
       secondaryDark: Color(0xFF5EEAD4),
       appBarDark: Color(0xFF0B3520),
@@ -428,12 +477,14 @@ class AppTheme {
       nameAr: 'ليلكي ناعم',
       isLightTheme: true,
       primaryLight: Color(0xFF7C3AED),
-      secondaryLight: Color(0xFFC084FC),
-      appBarLight: Color(0xFFF3E8FF),
+      secondaryLight: Color(0xFF0284C7),
+      appBarLight: Color(0xFFD8B4FE),
       appBarForegroundLight: Color(0xFF4C1D95),
-      gradientEndLight: Color(0xFFFCE7F3),
-      scaffoldLight: Color(0xFFFCF9FF),
-      scaffoldGradientEndLight: Color(0xFFF3E8FF),
+      gradientMidLight: Color(0xFFF3E8FF),
+      gradientEndLight: Color(0xFFBAE6FD),
+      scaffoldLight: Color(0xFFF3E8FF),
+      scaffoldGradientMidLight: Color(0xFFFCF9FF),
+      scaffoldGradientEndLight: Color(0xFFE0F2FE),
       primaryDark: Color(0xFFD8B4FE),
       secondaryDark: Color(0xFFF9A8D4),
       appBarDark: Color(0xFF2B144A),
@@ -448,12 +499,14 @@ class AppTheme {
       nameAr: 'فضي سحابي',
       isLightTheme: true,
       primaryLight: Color(0xFF475569),
-      secondaryLight: Color(0xFF64748B),
-      appBarLight: Color(0xFFE2E8F0),
+      secondaryLight: Color(0xFF0284C7),
+      appBarLight: Color(0xFFCBD5E1),
       appBarForegroundLight: Color(0xFF0F172A),
-      gradientEndLight: Color(0xFFF1F5F9),
-      scaffoldLight: Color(0xFFF8FAFC),
-      scaffoldGradientEndLight: Color(0xFFE2E8F0),
+      gradientMidLight: Color(0xFFF1F5F9),
+      gradientEndLight: Color(0xFFBAE6FD),
+      scaffoldLight: Color(0xFFE2E8F0),
+      scaffoldGradientMidLight: Color(0xFFF8FAFC),
+      scaffoldGradientEndLight: Color(0xFFE0F2FE),
       primaryDark: Color(0xFFCBD5E1),
       secondaryDark: Color(0xFF94A3B8),
       appBarDark: Color(0xFF1E293B),
@@ -461,6 +514,138 @@ class AppTheme {
       scaffoldDark: Color(0xFF0B111D),
       scaffoldGradientEndDark: Color(0xFF162033),
       cardDark: Color(0xFF1A2538),
+    ),
+    AppColorTheme.cottonCandy: AppThemePalette(
+      theme: AppColorTheme.cottonCandy,
+      nameEn: 'Cotton Candy',
+      nameAr: 'غزل البنات',
+      isLightTheme: true,
+      primaryLight: Color(0xFFEC4899),
+      secondaryLight: Color(0xFF38BDF8),
+      appBarLight: Color(0xFFFBCFE8),
+      appBarForegroundLight: Color(0xFF831843),
+      gradientMidLight: Color(0xFFF5D0FE),
+      gradientEndLight: Color(0xFF93C5FD),
+      scaffoldLight: Color(0xFFFCE7F3),
+      scaffoldGradientMidLight: Color(0xFFFAF5FF),
+      scaffoldGradientEndLight: Color(0xFFDBEAFE),
+      primaryDark: Color(0xFFF472B6),
+      secondaryDark: Color(0xFF7DD3FC),
+      appBarDark: Color(0xFF3B122E),
+      gradientEndDark: Color(0xFF123052),
+      scaffoldDark: Color(0xFF1A0918),
+      scaffoldGradientEndDark: Color(0xFF0C1C33),
+      cardDark: Color(0xFF281229),
+    ),
+    AppColorTheme.vanillaCream: AppThemePalette(
+      theme: AppColorTheme.vanillaCream,
+      nameEn: 'Vanilla Cream',
+      nameAr: 'فانيليا كريمي',
+      isLightTheme: true,
+      primaryLight: Color(0xFFD97706),
+      secondaryLight: Color(0xFFFB923C),
+      appBarLight: Color(0xFFFEF3C7),
+      appBarForegroundLight: Color(0xFF78350F),
+      gradientMidLight: Color(0xFFFFFBEB),
+      gradientEndLight: Color(0xFFFED7AA),
+      scaffoldLight: Color(0xFFFEF3C7),
+      scaffoldGradientMidLight: Color(0xFFFFFDF7),
+      scaffoldGradientEndLight: Color(0xFFFFEDD5),
+      primaryDark: Color(0xFFFCD34D),
+      secondaryDark: Color(0xFFFDBA74),
+      appBarDark: Color(0xFF3A240A),
+      gradientEndDark: Color(0xFF52280D),
+      scaffoldDark: Color(0xFF1A1106),
+      scaffoldGradientEndDark: Color(0xFF2B180A),
+      cardDark: Color(0xFF2B1D0D),
+    ),
+    AppColorTheme.morningDew: AppThemePalette(
+      theme: AppColorTheme.morningDew,
+      nameEn: 'Morning Dew',
+      nameAr: 'ندى الصباح',
+      isLightTheme: true,
+      primaryLight: Color(0xFF059669),
+      secondaryLight: Color(0xFF0EA5E9),
+      appBarLight: Color(0xFFA7F3D0),
+      appBarForegroundLight: Color(0xFF065F46),
+      gradientMidLight: Color(0xFFCCFBF1),
+      gradientEndLight: Color(0xFF93C5FD),
+      scaffoldLight: Color(0xFFD1FAE5),
+      scaffoldGradientMidLight: Color(0xFFF0FDFA),
+      scaffoldGradientEndLight: Color(0xFFDBEAFE),
+      primaryDark: Color(0xFF6EE7B7),
+      secondaryDark: Color(0xFF7DD3FC),
+      appBarDark: Color(0xFF0A3327),
+      gradientEndDark: Color(0xFF0F2D4D),
+      scaffoldDark: Color(0xFF061B15),
+      scaffoldGradientEndDark: Color(0xFF0B1C30),
+      cardDark: Color(0xFF102C25),
+    ),
+    AppColorTheme.apricotGlow: AppThemePalette(
+      theme: AppColorTheme.apricotGlow,
+      nameEn: 'Apricot Glow',
+      nameAr: 'مشمشي مضيء',
+      isLightTheme: true,
+      primaryLight: Color(0xFFEA580C),
+      secondaryLight: Color(0xFFF43F5E),
+      appBarLight: Color(0xFFFDBA74),
+      appBarForegroundLight: Color(0xFF7C2D12),
+      gradientMidLight: Color(0xFFFECACA),
+      gradientEndLight: Color(0xFFF9A8D4),
+      scaffoldLight: Color(0xFFFFEDD5),
+      scaffoldGradientMidLight: Color(0xFFFFF1F2),
+      scaffoldGradientEndLight: Color(0xFFFCE7F3),
+      primaryDark: Color(0xFFFDBA74),
+      secondaryDark: Color(0xFFFDA4AF),
+      appBarDark: Color(0xFF421C0A),
+      gradientEndDark: Color(0xFF4F1329),
+      scaffoldDark: Color(0xFF1D0D07),
+      scaffoldGradientEndDark: Color(0xFF290B17),
+      cardDark: Color(0xFF2F1711),
+    ),
+    AppColorTheme.roseQuartz: AppThemePalette(
+      theme: AppColorTheme.roseQuartz,
+      nameEn: 'Rose Quartz',
+      nameAr: 'روز كوارتز',
+      isLightTheme: true,
+      primaryLight: Color(0xFFE11D48),
+      secondaryLight: Color(0xFFA855F7),
+      appBarLight: Color(0xFFFECDD3),
+      appBarForegroundLight: Color(0xFF881337),
+      gradientMidLight: Color(0xFFFCE7F3),
+      gradientEndLight: Color(0xFFD8B4FE),
+      scaffoldLight: Color(0xFFFFE4E6),
+      scaffoldGradientMidLight: Color(0xFFFFF5F7),
+      scaffoldGradientEndLight: Color(0xFFF3E8FF),
+      primaryDark: Color(0xFFFDA4AF),
+      secondaryDark: Color(0xFFD8B4FE),
+      appBarDark: Color(0xFF420E20),
+      gradientEndDark: Color(0xFF33144D),
+      scaffoldDark: Color(0xFF1C0710),
+      scaffoldGradientEndDark: Color(0xFF1F0C30),
+      cardDark: Color(0xFF2D101E),
+    ),
+    AppColorTheme.glacierWhite: AppThemePalette(
+      theme: AppColorTheme.glacierWhite,
+      nameEn: 'Glacier White',
+      nameAr: 'أبيض جليدي',
+      isLightTheme: true,
+      primaryLight: Color(0xFF0284C7),
+      secondaryLight: Color(0xFF14B8A6),
+      appBarLight: Color(0xFFE0F2FE),
+      appBarForegroundLight: Color(0xFF0F172A),
+      gradientMidLight: Color(0xFFFFFFFF),
+      gradientEndLight: Color(0xFF99F6E4),
+      scaffoldLight: Color(0xFFF0F9FF),
+      scaffoldGradientMidLight: Color(0xFFFFFFFF),
+      scaffoldGradientEndLight: Color(0xFFCCFBF1),
+      primaryDark: Color(0xFF7DD3FC),
+      secondaryDark: Color(0xFF5EEAD4),
+      appBarDark: Color(0xFF0E2438),
+      gradientEndDark: Color(0xFF0D3836),
+      scaffoldDark: Color(0xFF07131E),
+      scaffoldGradientEndDark: Color(0xFF082221),
+      cardDark: Color(0xFF112638),
     ),
   };
 
@@ -482,6 +667,18 @@ class AppTheme {
 
   static AppThemePalette paletteOf(AppColorTheme theme) {
     return palettes[theme] ?? palettes[AppColorTheme.royalBlue]!;
+  }
+
+  static LinearGradient? cardGradientOf(BuildContext context) {
+    return Theme.of(context).extension<U3mGradientTheme>()?.cardGradient;
+  }
+
+  static LinearGradient? navBarGradientOf(BuildContext context) {
+    return Theme.of(context).extension<U3mGradientTheme>()?.navBarGradient;
+  }
+
+  static LinearGradient? accentGradientOf(BuildContext context) {
+    return Theme.of(context).extension<U3mGradientTheme>()?.accentGradient;
   }
 
   static Widget? appBarFlexibleSpaceOf(BuildContext context) {
@@ -506,9 +703,14 @@ class AppTheme {
   static U3mGradientTheme _buildGradientExt({
     required AppThemeStyle style,
     required Color appBarStart,
+    Color? appBarMid,
     required Color appBarEnd,
     required Color scaffoldStart,
+    Color? scaffoldMid,
     required Color scaffoldEnd,
+    required Color primaryColor,
+    required Color secondaryColor,
+    required Color cardBase,
     required bool isDark,
   }) {
     if (style == AppThemeStyle.solid) {
@@ -519,7 +721,12 @@ class AppTheme {
     final barEnd = isDiagonal ? Alignment.bottomRight : Alignment.centerRight;
     final bodyBegin = isDiagonal ? Alignment.topLeft : Alignment.topCenter;
     final bodyEnd = isDiagonal ? Alignment.bottomRight : Alignment.bottomCenter;
-    final isLightBar = appBarStart.computeLuminance() > 0.55;
+    final resolvedBarMid =
+        appBarMid ?? Color.lerp(appBarStart, appBarEnd, 0.5) ?? appBarStart;
+    final resolvedBodyMid =
+        scaffoldMid ?? Color.lerp(scaffoldStart, scaffoldEnd, 0.5) ?? scaffoldStart;
+
+    final isLightBar = appBarStart.computeLuminance() > 0.45;
     final pillStart = isLightBar
         ? (Color.lerp(appBarStart, Colors.white, 0.25) ?? appBarStart)
         : (Color.lerp(appBarStart, Colors.white, isDark ? 0.14 : 0.16) ?? appBarStart);
@@ -527,20 +734,63 @@ class AppTheme {
         ? (Color.lerp(appBarEnd, Colors.white, 0.25) ?? appBarEnd)
         : (Color.lerp(appBarEnd, Colors.white, isDark ? 0.14 : 0.16) ?? appBarEnd);
 
+    final cardColors = isDark
+        ? <Color>[
+            cardBase,
+            Color.lerp(cardBase, appBarStart, 0.35) ?? cardBase,
+            Color.lerp(cardBase, appBarEnd, 0.45) ?? cardBase,
+          ]
+        : <Color>[
+            Colors.white,
+            Color.lerp(Colors.white, appBarStart, 0.22) ?? Colors.white,
+            Color.lerp(Colors.white, appBarEnd, 0.34) ?? Colors.white,
+          ];
+
+    final navBarColors = isDark
+        ? <Color>[
+            appBarStart,
+            Color.lerp(appBarStart, appBarEnd, 0.5) ?? appBarStart,
+            appBarEnd,
+          ]
+        : <Color>[
+            Color.lerp(Colors.white, appBarStart, 0.32) ?? Colors.white,
+            Colors.white,
+            Color.lerp(Colors.white, appBarEnd, 0.35) ?? Colors.white,
+          ];
+
     return U3mGradientTheme(
       style: style,
       appBarGradient: LinearGradient(
-        colors: [appBarStart, appBarEnd],
+        colors: [appBarStart, resolvedBarMid, appBarEnd],
+        stops: const [0.0, 0.5, 1.0],
         begin: barBegin,
         end: barEnd,
       ),
       scaffoldGradient: LinearGradient(
-        colors: [scaffoldStart, scaffoldEnd],
+        colors: [scaffoldStart, resolvedBodyMid, scaffoldEnd],
+        stops: const [0.0, 0.5, 1.0],
         begin: bodyBegin,
         end: bodyEnd,
       ),
       pillGradient: LinearGradient(
         colors: [pillStart, pillEnd],
+        begin: barBegin,
+        end: barEnd,
+      ),
+      cardGradient: LinearGradient(
+        colors: cardColors,
+        stops: const [0.0, 0.5, 1.0],
+        begin: barBegin,
+        end: barEnd,
+      ),
+      navBarGradient: LinearGradient(
+        colors: navBarColors,
+        stops: const [0.0, 0.5, 1.0],
+        begin: barBegin,
+        end: barEnd,
+      ),
+      accentGradient: LinearGradient(
+        colors: [primaryColor, secondaryColor],
         begin: barBegin,
         end: barEnd,
       ),
@@ -576,13 +826,18 @@ class AppTheme {
     AppThemeStyle style = AppThemeStyle.solid,
   ]) {
     final p = paletteOf(colorTheme);
-    final isLightBar = p.appBarLight.computeLuminance() > 0.55;
+    final isLightBar = p.appBarLight.computeLuminance() > 0.45;
     final gradExt = _buildGradientExt(
       style: style,
       appBarStart: p.appBarLight,
+      appBarMid: p.gradientMidLight,
       appBarEnd: p.gradientEndLight,
       scaffoldStart: p.scaffoldLight,
+      scaffoldMid: p.scaffoldGradientMidLight,
       scaffoldEnd: p.scaffoldGradientEndLight,
+      primaryColor: p.primaryLight,
+      secondaryColor: p.secondaryLight,
+      cardBase: Colors.white,
       isDark: false,
     );
     final colorScheme = ColorScheme.fromSeed(
@@ -708,6 +963,9 @@ class AppTheme {
       appBarEnd: p.gradientEndDark,
       scaffoldStart: p.scaffoldDark,
       scaffoldEnd: p.scaffoldGradientEndDark,
+      primaryColor: p.primaryLight,
+      secondaryColor: p.secondaryDark,
+      cardBase: p.cardDark,
       isDark: true,
     );
     final colorScheme = ColorScheme.fromSeed(

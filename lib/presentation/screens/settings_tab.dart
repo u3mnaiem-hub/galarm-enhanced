@@ -622,12 +622,17 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final palette = AppTheme.paletteOf(t);
     final isSelected = selectedTheme == t;
     final swatchStart = palette.isLightTheme ? palette.appBarLight : palette.primaryLight;
+    final swatchMid = palette.isLightTheme
+        ? (palette.gradientMidLight ??
+            Color.lerp(swatchStart, palette.gradientEndLight, 0.5) ??
+            swatchStart)
+        : (Color.lerp(swatchStart, palette.gradientEndLight, 0.5) ?? swatchStart);
     final swatchEnd = palette.gradientEndLight;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final accentColor = isDarkMode ? palette.primaryDark : palette.primaryLight;
     final useGrad = themeStyle != AppThemeStyle.solid;
     final isDiag = themeStyle == AppThemeStyle.gradientDiagonal;
-    final checkColor = swatchStart.computeLuminance() > 0.62
+    final checkColor = swatchStart.computeLuminance() > 0.45
         ? palette.appBarForegroundLight
         : Colors.white;
 
@@ -666,13 +671,14 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 18,
-              height: 18,
+              width: 20,
+              height: 20,
               decoration: BoxDecoration(
                 color: useGrad ? null : swatchStart,
                 gradient: useGrad
                     ? LinearGradient(
-                        colors: [swatchStart, swatchEnd],
+                        colors: [swatchStart, swatchMid, swatchEnd],
+                        stops: const [0.0, 0.5, 1.0],
                         begin: isDiag ? Alignment.topLeft : Alignment.centerLeft,
                         end: isDiag ? Alignment.bottomRight : Alignment.centerRight,
                       )
@@ -1430,7 +1436,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      context.tr('Light & Pastel Themes', 'ألوان فاتحة ومشرقة'),
+                      context.tr(
+                        'Light & Pastel Themes (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
+                        'ألوان فاتحة ومشرقة (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -1455,7 +1464,10 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      context.tr('Rich & Deep Themes', 'ألوان غنية وداكنة'),
+                      context.tr(
+                        'Rich & Deep Themes (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
+                        'ألوان غنية وداكنة (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -1497,43 +1509,142 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: SegmentedButton<AppThemeStyle>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment<AppThemeStyle>(
-                        value: AppThemeStyle.solid,
-                        icon: const Icon(Icons.square_rounded, size: 15),
-                        label: Text(
-                          context.tr('Solid', 'ثابت'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<AppThemeStyle>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment<AppThemeStyle>(
+                          value: AppThemeStyle.solid,
+                          icon: const Icon(Icons.square_rounded, size: 15),
+                          label: Text(
+                            context.tr('Solid', 'ثابت'),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                      ButtonSegment<AppThemeStyle>(
-                        value: AppThemeStyle.gradientLinear,
-                        icon: const Icon(Icons.view_stream_rounded, size: 15),
-                        label: Text(
-                          context.tr('Gradient', 'متدرج'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ButtonSegment<AppThemeStyle>(
+                          value: AppThemeStyle.gradientLinear,
+                          icon: const Icon(Icons.view_stream_rounded, size: 15),
+                          label: Text(
+                            context.tr('Gradient', 'متدرج'),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                      ButtonSegment<AppThemeStyle>(
-                        value: AppThemeStyle.gradientDiagonal,
-                        icon: const Icon(Icons.south_east_rounded, size: 15),
-                        label: Text(
-                          context.tr('Diagonal ↘', 'متدرج مائل ↘'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ButtonSegment<AppThemeStyle>(
+                          value: AppThemeStyle.gradientDiagonal,
+                          icon: const Icon(Icons.south_east_rounded, size: 15),
+                          label: Text(
+                            context.tr('Diagonal ↘', 'متدرج مائل ↘'),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                    ],
-                    selected: {themeStyle},
-                    onSelectionChanged: (sel) async {
-                      final next = sel.first;
-                      ref.read(themeStyleProvider.notifier).state = next;
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setString('theme_style', next.name);
-                    },
+                      ],
+                      selected: {themeStyle},
+                      onSelectionChanged: (sel) async {
+                        final next = sel.first;
+                        ref.read(themeStyleProvider.notifier).state = next;
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setString('theme_style', next.name);
+                      },
+                    ),
                   ),
+                ),
+                // Live Gradient Preview Banner
+                Builder(
+                  builder: (ctx) {
+                    final activePalette = AppTheme.paletteOf(colorTheme);
+                    final isDarkTheme = Theme.of(ctx).brightness == Brightness.dark;
+                    final activeExt = Theme.of(ctx).extension<U3mGradientTheme>();
+                    final activeGrad = activeExt?.appBarGradient;
+                    final styleLabel = themeStyle == AppThemeStyle.solid
+                        ? context.tr('Solid', 'ثابت')
+                        : (themeStyle == AppThemeStyle.gradientLinear
+                            ? context.tr('Gradient', 'متدرج')
+                            : context.tr('Diagonal ↘', 'متدرج مائل ↘'));
+                    final previewFg = isDarkTheme
+                        ? Colors.white
+                        : activePalette.appBarForegroundLight;
+
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      height: 62,
+                      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: activeGrad == null
+                            ? (isDarkTheme
+                                ? activePalette.appBarDark
+                                : activePalette.appBarLight)
+                            : null,
+                        gradient: activeGrad,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (isDarkTheme
+                                  ? activePalette.primaryDark
+                                  : activePalette.primaryLight)
+                              .withOpacity(0.35),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(isDarkTheme ? 0.35 : 0.12),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: previewFg.withOpacity(0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              themeStyle == AppThemeStyle.gradientDiagonal
+                                  ? Icons.south_east_rounded
+                                  : (themeStyle == AppThemeStyle.gradientLinear
+                                      ? Icons.gradient_rounded
+                                      : Icons.palette_rounded),
+                              size: 18,
+                              color: previewFg,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${context.tr(activePalette.nameEn, activePalette.nameAr)} • $styleLabel',
+                              style: TextStyle(
+                                color: previewFg,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: previewFg.withOpacity(0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              context.tr('Live Preview', 'معاينة مباشرة'),
+                              style: TextStyle(
+                                color: previewFg,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const Divider(height: 1),
                 SwitchListTile(

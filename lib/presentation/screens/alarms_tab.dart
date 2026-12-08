@@ -952,17 +952,21 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     final double dynamicTitleSize = titleLen <= 20
                         ? 14.0
                         : (titleLen <= 34 ? 12.6 : 11.4);
+                    final cardGrad = AppTheme.cardGradientOf(context);
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? (alarm.isEnabled
-                                ? const Color(0xFF16223A)
-                                : const Color(0xFF11192B))
-                            : (alarm.isEnabled
-                                ? Colors.white
-                                : const Color(0xFFF8FAFC)),
+                        color: (alarm.isEnabled && cardGrad != null)
+                            ? null
+                            : (isDark
+                                ? (alarm.isEnabled
+                                    ? const Color(0xFF16223A)
+                                    : const Color(0xFF11192B))
+                                : (alarm.isEnabled
+                                    ? Colors.white
+                                    : const Color(0xFFF8FAFC))),
+                        gradient: alarm.isEnabled ? cardGrad : null,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: alarm.isEnabled
@@ -1472,7 +1476,7 @@ class _FilterPill extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final appBarBg =
         theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
-    final isLightAppBar = !isDark && appBarBg.computeLuminance() > 0.55;
+    final isLightAppBar = !isDark && appBarBg.computeLuminance() > 0.45;
     final gradExt = theme.extension<U3mGradientTheme>();
     final fgColor = fixedBgColor != null
         ? Colors.white
@@ -1508,6 +1512,7 @@ class _FilterPill extends StatelessWidget {
         colors: barGrad.colors
             .map((c) => Color.lerp(c, mixTarget, t) ?? c)
             .toList(),
+        stops: barGrad.stops,
         begin: barGrad.begin,
         end: barGrad.end,
       );

@@ -168,7 +168,9 @@ class HelpScreen extends ConsumerWidget {
         flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Help & Features Guide', 'المساعدة ودليل المميزات')),
       ),
-      body: ListView(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
         children: [
           Container(
@@ -261,6 +263,7 @@ class HelpScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

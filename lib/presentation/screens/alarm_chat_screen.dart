@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/alarm.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_theme.dart';
 
 class AlarmChatScreen extends ConsumerStatefulWidget {
   final Alarm alarm;
@@ -86,8 +87,13 @@ class _AlarmChatScreenState extends ConsumerState<AlarmChatScreen> {
     final uid = ref.watch(currentUserIdProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.alarm.title} • ${context.tr('Chat', 'محادثة')}')),
-      body: Column(
+      appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
+        title: Text('${widget.alarm.title} • ${context.tr('Chat', 'محادثة')}'),
+      ),
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        Column(
         children: [
           if (widget.alarm.participants.isNotEmpty)
             Container(
@@ -208,6 +214,7 @@ class _AlarmChatScreenState extends ConsumerState<AlarmChatScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

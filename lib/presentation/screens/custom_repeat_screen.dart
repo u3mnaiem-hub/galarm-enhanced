@@ -1,6 +1,7 @@
 import '../../l10n/tr.dart';
 import 'package:flutter/material.dart';
 import '../../domain/entities/alarm.dart';
+import '../theme/app_theme.dart';
 
 class CustomRepeatPreset {
   final String id;
@@ -135,9 +136,12 @@ class _CustomRepeatScreenState extends State<CustomRepeatScreen> {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Custom Repeat Options', 'خيارات التكرار المخصص')),
       ),
-      body: SafeArea(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        SafeArea(
         top: false,
         child: ListView(
           padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + bottomInset),
@@ -330,6 +334,7 @@ class _CustomRepeatScreenState extends State<CustomRepeatScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

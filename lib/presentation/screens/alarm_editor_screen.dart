@@ -885,9 +885,11 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
             ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: Form(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        SafeArea(
+          top: false,
+          child: Form(
           key: _formKey,
           child: ListView(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 28 + bottomInset),
@@ -1844,6 +1846,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

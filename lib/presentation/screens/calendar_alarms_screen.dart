@@ -84,7 +84,9 @@ class _CalendarAlarmsScreenState extends ConsumerState<CalendarAlarmsScreen> {
           ),
         ],
       ),
-      body: alarmsAsync.when(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        alarmsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (allAlarms) {
@@ -338,6 +340,7 @@ class _CalendarAlarmsScreenState extends ConsumerState<CalendarAlarmsScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }
