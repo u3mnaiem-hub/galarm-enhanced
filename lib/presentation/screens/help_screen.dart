@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/tr.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_theme.dart';
 
 class HelpScreen extends ConsumerWidget {
   const HelpScreen({super.key});
@@ -164,6 +165,7 @@ class HelpScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Help & Features Guide', 'المساعدة ودليل المميزات')),
       ),
       body: ListView(

@@ -62,6 +62,8 @@ final blockedUsersStreamProvider = StreamProvider((ref) {
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 final colorThemeProvider =
     StateProvider<AppColorTheme>((ref) => AppColorTheme.royalBlue);
+final themeStyleProvider =
+    StateProvider<AppThemeStyle>((ref) => AppThemeStyle.solid);
 final localeProvider = StateProvider<Locale?>((ref) => null);
 final use24HourFormatProvider = StateProvider<bool>((ref) => false);
 final defaultRingtoneUriProvider = StateProvider<String>((ref) => 'default');

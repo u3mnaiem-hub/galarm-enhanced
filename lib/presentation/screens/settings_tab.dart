@@ -613,10 +613,109 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     }
   }
 
+  Widget _buildThemeSwatchChip(
+    BuildContext context,
+    AppColorTheme t,
+    AppColorTheme selectedTheme,
+    AppThemeStyle themeStyle,
+  ) {
+    final palette = AppTheme.paletteOf(t);
+    final isSelected = selectedTheme == t;
+    final swatchStart = palette.isLightTheme ? palette.appBarLight : palette.primaryLight;
+    final swatchEnd = palette.gradientEndLight;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = isDarkMode ? palette.primaryDark : palette.primaryLight;
+    final useGrad = themeStyle != AppThemeStyle.solid;
+    final isDiag = themeStyle == AppThemeStyle.gradientDiagonal;
+    final checkColor = swatchStart.computeLuminance() > 0.62
+        ? palette.appBarForegroundLight
+        : Colors.white;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () async {
+        ref.read(colorThemeProvider.notifier).state = t;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('color_theme', t.name);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 9,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accentColor.withOpacity(0.16)
+              : Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withOpacity(0.35),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: isSelected
+                ? accentColor
+                : Theme.of(context)
+                    .colorScheme
+                    .outlineVariant
+                    .withOpacity(0.6),
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: useGrad ? null : swatchStart,
+                gradient: useGrad
+                    ? LinearGradient(
+                        colors: [swatchStart, swatchEnd],
+                        begin: isDiag ? Alignment.topLeft : Alignment.centerLeft,
+                        end: isDiag ? Alignment.bottomRight : Alignment.centerRight,
+                      )
+                    : null,
+                shape: BoxShape.circle,
+                border: palette.isLightTheme
+                    ? Border.all(color: palette.primaryLight.withOpacity(0.45), width: 1)
+                    : null,
+                boxShadow: [
+                  BoxShadow(
+                    color: accentColor.withOpacity(0.35),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+              child: isSelected
+                  ? Icon(
+                      Icons.check,
+                      size: 12,
+                      color: checkColor,
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              context.tr(palette.nameEn, palette.nameAr),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                color: isSelected ? accentColor : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final colorTheme = ref.watch(colorThemeProvider);
+    final themeStyle = ref.watch(themeStyleProvider);
     final use24h = ref.watch(use24HourFormatProvider);
     final locale = ref.watch(localeProvider);
     final defaultRingtoneUri = ref.watch(defaultRingtoneUriProvider);
@@ -668,6 +767,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Settings', 'الإعدادات')),
         actions: [
           IconButton(
@@ -681,7 +781,9 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           ),
         ],
       ),
-      body: ListView(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        ListView(
         children: [
           // Phone Account (Firebase Auth)
           Card(
@@ -1307,7 +1409,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ),
                 ),
                 const Divider(height: 1),
-                // Color Theme Picker (Rich + Light/Pastel themes)
+                // Color Theme Picker (Grouped Light/Pastel + Rich/Deep + Solid/Gradient/Diagonal Style)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
                   child: Row(
@@ -1324,84 +1426,113 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      context.tr('Light & Pastel Themes', 'ألوان فاتحة ومشرقة'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                   child: Wrap(
                     spacing: 7,
                     runSpacing: 7,
-                    children: AppColorTheme.values.map((t) {
-                      final palette = AppTheme.paletteOf(t);
-                      final isSelected = colorTheme == t;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: () async {
-                          ref.read(colorThemeProvider.notifier).state = t;
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setString('color_theme', t.name);
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 6,
+                    children: AppColorTheme.values
+                        .where((t) => AppTheme.paletteOf(t).isLightTheme)
+                        .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
+                        .toList(),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      context.tr('Rich & Deep Themes', 'ألوان غنية وداكنة'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                  child: Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: AppColorTheme.values
+                        .where((t) => !AppTheme.paletteOf(t).isLightTheme)
+                        .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
+                        .toList(),
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.gradient_rounded, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Theme Style (Solid / Gradient / Diagonal)',
+                            'نمط الثيم (ثابت / متدرج / متدرج مائل)',
                           ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? palette.primaryLight.withOpacity(0.16)
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                    .withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: isSelected
-                                  ? palette.primaryLight
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant
-                                      .withOpacity(0.6),
-                              width: isSelected ? 1.8 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 18,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                  color: palette.primaryLight,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: palette.primaryLight.withOpacity(0.4),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: isSelected
-                                    ? const Icon(
-                                        Icons.check,
-                                        size: 12,
-                                        color: Colors.white,
-                                      )
-                                    : null,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                context.tr(palette.nameEn, palette.nameAr),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w800
-                                      : FontWeight.w500,
-                                  color: isSelected ? palette.primaryLight : null,
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-                      );
-                    }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: SegmentedButton<AppThemeStyle>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.solid,
+                        icon: const Icon(Icons.square_rounded, size: 15),
+                        label: Text(
+                          context.tr('Solid', 'ثابت'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.gradientLinear,
+                        icon: const Icon(Icons.view_stream_rounded, size: 15),
+                        label: Text(
+                          context.tr('Gradient', 'متدرج'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.gradientDiagonal,
+                        icon: const Icon(Icons.south_east_rounded, size: 15),
+                        label: Text(
+                          context.tr('Diagonal ↘', 'متدرج مائل ↘'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                    selected: {themeStyle},
+                    onSelectionChanged: (sel) async {
+                      final next = sel.first;
+                      ref.read(themeStyleProvider.notifier).state = next;
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('theme_style', next.name);
+                    },
                   ),
                 ),
                 const Divider(height: 1),
@@ -2373,6 +2504,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           const SizedBox(height: 16),
         ],
       ),
-    );
+    ),
+  );
   }
 }

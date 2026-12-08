@@ -68,6 +68,7 @@ class _CalendarAlarmsScreenState extends ConsumerState<CalendarAlarmsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Alarms Calendar', 'تقويم المنبّهات')),
         actions: [
           IconButton(

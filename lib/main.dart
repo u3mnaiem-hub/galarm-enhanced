@@ -43,6 +43,7 @@ Future<void> main() async {
   final savedLocaleCode = prefs.getString('locale_code');
   final savedThemeStr = prefs.getString('theme_mode');
   final savedColorTheme = AppTheme.parseTheme(prefs.getString('color_theme'));
+  final savedThemeStyle = AppTheme.parseThemeStyle(prefs.getString('theme_style'));
 
   String initialUid = prefs.getString('user_uid') ?? 'local_user';
   String initialName = prefs.getString('user_name') ?? 'Me';
@@ -90,6 +91,7 @@ Future<void> main() async {
         ),
         themeModeProvider.overrideWith((ref) => initialThemeMode),
         colorThemeProvider.overrideWith((ref) => savedColorTheme),
+        themeStyleProvider.overrideWith((ref) => savedThemeStyle),
       ],
       child: GAlarmEnhancedApp(
         initialSeenOnboarding: seenOnboarding,
@@ -120,6 +122,7 @@ class _GAlarmEnhancedAppState extends ConsumerState<GAlarmEnhancedApp> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final colorTheme = ref.watch(colorThemeProvider);
+    final themeStyle = ref.watch(themeStyleProvider);
     final locale = ref.watch(localeProvider);
 
     final Widget home;
@@ -144,8 +147,8 @@ class _GAlarmEnhancedAppState extends ConsumerState<GAlarmEnhancedApp> {
     return MaterialApp(
       title: 'U3m Alarm',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(colorTheme),
-      darkTheme: AppTheme.dark(colorTheme),
+      theme: AppTheme.light(colorTheme, themeStyle),
+      darkTheme: AppTheme.dark(colorTheme, themeStyle),
       themeMode: themeMode,
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],

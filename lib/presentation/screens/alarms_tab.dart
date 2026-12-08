@@ -447,6 +447,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         toolbarHeight: 96,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
@@ -506,9 +507,10 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             const SizedBox(width: 3),
                             Text(
                               context.isAr ? 'EN' : 'ع',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
+                                color: Theme.of(context).appBarTheme.foregroundColor,
                               ),
                             ),
                           ],
@@ -617,8 +619,10 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
           ),
         ),
       ),
-      body: Column(
-        children: [
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        Column(
+          children: [
           if (vacationMode)
             Container(
               width: double.infinity,
@@ -1440,7 +1444,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 
@@ -1467,64 +1472,97 @@ class _FilterPill extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final appBarBg =
         theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
-    // Slightly lighter shade of the AppBar color, scaling automatically with every color theme!
-    final pillBaseColor = fixedBgColor ??
-        (Color.lerp(
-              appBarBg,
-              Colors.white,
-              isDark ? 0.14 : 0.18,
-            ) ??
-            appBarBg);
-    final pillSelectedColor = fixedBgColor ??
-        (Color.lerp(
-              appBarBg,
-              Colors.white,
-              isDark ? 0.28 : 0.04,
-            ) ??
-            color);
+    final isLightAppBar = !isDark && appBarBg.computeLuminance() > 0.55;
+    final gradExt = theme.extension<U3mGradientTheme>();
     final fgColor = fixedBgColor != null
         ? Colors.white
         : (theme.appBarTheme.foregroundColor ?? Colors.white);
 
-    return Material(
-      color: selected ? pillSelectedColor : pillBaseColor,
-      borderRadius: BorderRadius.circular(20),
-      elevation: selected ? 4 : 2,
-      shadowColor: Colors.black.withOpacity(isDark ? 0.45 : 0.18),
-      child: InkWell(
+    final Color pillBaseColor = fixedBgColor ??
+        (isLightAppBar
+            ? (Color.lerp(appBarBg, theme.colorScheme.primary, 0.10) ?? appBarBg)
+            : (Color.lerp(
+                  appBarBg,
+                  Colors.white,
+                  isDark ? 0.14 : 0.18,
+                ) ??
+                appBarBg));
+    final Color pillSelectedColor = fixedBgColor ??
+        (isLightAppBar
+            ? (Color.lerp(appBarBg, theme.colorScheme.primary, 0.24) ?? appBarBg)
+            : (Color.lerp(
+                  appBarBg,
+                  Colors.white,
+                  isDark ? 0.28 : 0.04,
+                ) ??
+                color));
+
+    LinearGradient? pillGradient;
+    if (fixedBgColor == null && gradExt?.appBarGradient != null) {
+      final barGrad = gradExt!.appBarGradient!;
+      final mixTarget = isLightAppBar ? theme.colorScheme.primary : Colors.white;
+      final t = selected
+          ? (isLightAppBar ? 0.24 : (isDark ? 0.26 : 0.06))
+          : (isLightAppBar ? 0.08 : (isDark ? 0.14 : 0.18));
+      pillGradient = LinearGradient(
+        colors: barGrad.colors
+            .map((c) => Color.lerp(c, mixTarget, t) ?? c)
+            .toList(),
+        begin: barGrad.begin,
+        end: barGrad.end,
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: pillGradient == null
+            ? (selected ? pillSelectedColor : pillBaseColor)
+            : null,
+        gradient: pillGradient,
         borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected
-                  ? fgColor.withOpacity(0.88)
-                  : fgColor.withOpacity(0.28),
-              width: selected ? 1.4 : 1.0,
-            ),
+        border: Border.all(
+          color: selected
+              ? fgColor.withOpacity(0.88)
+              : fgColor.withOpacity(0.28),
+          width: selected ? 1.4 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.42 : (selected ? 0.20 : 0.12)),
+            blurRadius: selected ? 6 : 3,
+            offset: const Offset(0, 2),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 15,
-                  color: fgColor,
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 15,
+                    color: fgColor,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                    color: fgColor,
+                  ),
                 ),
-                const SizedBox(width: 5),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-                  color: fgColor,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

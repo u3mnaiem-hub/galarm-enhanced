@@ -78,6 +78,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Row(
           children: [
             const Icon(Icons.groups_rounded, size: 22),
@@ -86,7 +87,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           ],
         ),
       ),
-      body: ListView(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         children: [
           FilledButton.icon(
@@ -198,7 +201,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 

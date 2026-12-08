@@ -217,6 +217,7 @@ class _BuddiesScreenState extends ConsumerState<BuddiesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Row(
           children: [
             const Icon(Icons.people_alt_rounded, size: 22),
@@ -225,7 +226,9 @@ class _BuddiesScreenState extends ConsumerState<BuddiesScreen> {
           ],
         ),
       ),
-      body: ListView(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         children: [
           Row(
@@ -360,6 +363,7 @@ class _BuddiesScreenState extends ConsumerState<BuddiesScreen> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }

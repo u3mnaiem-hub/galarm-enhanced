@@ -866,6 +866,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(
           widget.existing == null
               ? context.tr('New Alarm', 'منبه جديد')

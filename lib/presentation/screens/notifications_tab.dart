@@ -71,18 +71,23 @@ class NotificationsTab extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Notifications', 'الإشعارات')),
         actions: [
           TextButton(
             onPressed: () => db.clearNotifications(),
             child: Text(
               context.tr('Clear all', 'مسح الكل'),
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor ?? Colors.white,
+              ),
             ),
           ),
         ],
       ),
-      body: notifsAsync.when(
+      body: AppTheme.wrapBodyWithGradient(
+        context,
+        notifsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('${context.tr('Error', 'خطأ')}: $e')),
         data: (items) {
@@ -180,6 +185,7 @@ class NotificationsTab extends ConsumerWidget {
           );
         },
       ),
-    );
+    ),
+  );
   }
 }
