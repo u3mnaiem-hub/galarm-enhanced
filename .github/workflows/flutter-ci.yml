@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build_apk:
     runs-on: ubuntu-latest
@@ -20,6 +24,18 @@ jobs:
         with:
           flutter-version: "3.24.0"
           channel: "stable"
+          cache: true
+
+      - name: Cache Pub & Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-flutter-gradle-${{ hashFiles('pubspec.yaml', '.github/workflows/flutter-ci.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-flutter-gradle-
 
       - name: Scaffold Flutter Android Gradle wrapper around project sources
         env:
@@ -67,6 +83,9 @@ jobs:
           if [ -f android/gradle/wrapper/gradle-wrapper.properties ]; then
             sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-all.zip|g' android/gradle/wrapper/gradle-wrapper.properties
           fi
+          if [ -f android/gradle.properties ]; then
+            grep -q "org.gradle.caching=true" android/gradle.properties || printf '\norg.gradle.caching=true\norg.gradle.parallel=true\n' >> android/gradle.properties
+          fi
 
       - name: Install dependencies & generate Drift code
         run: |
@@ -83,7 +102,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm,android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/U3m Alarm.apk"
 
       - name: Upload APK Artifact
