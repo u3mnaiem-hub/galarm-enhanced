@@ -77,6 +77,18 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     PrayerName.isha: true,
   };
 
+  // Collapsible settings sections (all closed by default; open on tap)
+  static const List<String> _allSectionKeys = <String>[
+    'account',
+    'appearance',
+    'sounds',
+    'prayer',
+    'voice',
+    'backup',
+    'system',
+  ];
+  final Set<String> _openSections = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -717,6 +729,177 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     );
   }
 
+  Widget _buildSettingsAccordion({
+    required BuildContext context,
+    required String sectionKey,
+    required IconData icon,
+    required Color accentColor,
+    required String title,
+    required String subtitle,
+    String? badgeText,
+    Color? badgeColor,
+    required List<Widget> children,
+  }) {
+    final isOpen = _openSections.contains(sectionKey);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final cardGrad = AppTheme.cardGradientOf(context);
+    final Color cardBg = isDark
+        ? (Theme.of(context).cardTheme.color ?? cs.surface)
+        : Colors.white;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: cardGrad != null ? null : cardBg,
+        gradient: cardGrad,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isOpen
+              ? accentColor.withOpacity(isDark ? 0.55 : 0.42)
+              : cs.outlineVariant.withOpacity(0.65),
+          width: isOpen ? 1.4 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withOpacity(0.45)
+                : const Color(0xFF0F172A).withOpacity(isOpen ? 0.14 : 0.08),
+            blurRadius: isOpen ? 12 : 7,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  setState(() {
+                    if (isOpen) {
+                      _openSections.remove(sectionKey);
+                    } else {
+                      _openSections.add(sectionKey);
+                    }
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(isDark ? 0.22 : 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 21,
+                          color: isDark ? Colors.white : accentColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.onSurface,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (badgeText != null && badgeText.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (badgeColor ?? accentColor)
+                                          .withOpacity(isDark ? 0.25 : 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      badgeText,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: badgeColor ?? accentColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: cs.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: isOpen ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 220),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: isOpen ? accentColor : cs.onSurfaceVariant,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: isOpen
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: cs.outlineVariant.withOpacity(0.45),
+                        ),
+                        ...children,
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
@@ -771,11 +954,38 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                 : p.basename(defaultRingtoneUri))
             : context.tr('System Default Ringtone', 'نغمة النظام الافتراضية'));
 
+    final allOpen = _openSections.length == _allSectionKeys.length;
+    final activePalette = AppTheme.paletteOf(colorTheme);
+    final styleShortLabel = themeStyle == AppThemeStyle.solid
+        ? context.tr('Solid', 'ثابت')
+        : (themeStyle == AppThemeStyle.gradientLinear
+            ? context.tr('Gradient', 'متدرج')
+            : context.tr('Diagonal ↘', 'متدرج مائل ↘'));
+    final prayerCity = PrayerTimesCalculator.cityById(_prayerCityId);
+    final enabledPrayerCount = _enabledPrayers.values.where((v) => v).length;
+
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: AppTheme.appBarFlexibleSpaceOf(context),
         title: Text(context.tr('Settings', 'الإعدادات')),
         actions: [
+          IconButton(
+            icon: Icon(
+              allOpen ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+            ),
+            tooltip: allOpen
+                ? context.tr('Collapse All', 'إغلاق الكل')
+                : context.tr('Expand All', 'فتح الكل'),
+            onPressed: () {
+              setState(() {
+                if (allOpen) {
+                  _openSections.clear();
+                } else {
+                  _openSections.addAll(_allSectionKeys);
+                }
+              });
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.help_outline_rounded),
             tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
@@ -790,160 +1000,603 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
       body: AppTheme.wrapBodyWithGradient(
         context,
         ListView(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
         children: [
-          // Phone Account (Firebase Auth)
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: isSignedIn
-                    ? const Color(0xFF059669).withOpacity(0.16)
-                    : Theme.of(context).colorScheme.primaryContainer,
-                child: Icon(
-                  isSignedIn ? Icons.verified_user_rounded : Icons.phone_android_rounded,
-                  color: isSignedIn
-                      ? const Color(0xFF059669)
+          // 1. Account & Vacation Mode (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'account',
+            icon: Icons.account_circle_rounded,
+            accentColor: isSignedIn
+                ? const Color(0xFF059669)
+                : Theme.of(context).colorScheme.primary,
+            title: context.tr('Account & Vacation Mode', 'الحساب ووضع الإجازة'),
+            subtitle: isSignedIn
+                ? '$currentName ($currentPhone)'
+                : context.tr(
+                    'Sign in with phone & Vacation Mode',
+                    'تسجيل الدخول برقم الهاتف ووضع الإجازة',
+                  ),
+            badgeText: vacationMode
+                ? context.tr('Vacation ON', 'الإجازة مفعّلة')
+                : null,
+            badgeColor: const Color(0xFFD97706),
+            children: [
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: isSignedIn
+                      ? const Color(0xFF059669).withOpacity(0.16)
+                      : Theme.of(context).colorScheme.primaryContainer,
+                  child: Icon(
+                    isSignedIn ? Icons.verified_user_rounded : Icons.phone_android_rounded,
+                    color: isSignedIn
+                        ? const Color(0xFF059669)
+                        : Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                title: Text(
+                  isSignedIn
+                      ? '$currentName ($currentPhone)'
+                      : context.tr('Sign in with Phone Number', 'تسجيل الدخول برقم الهاتف'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  isSignedIn
+                      ? context.tr(
+                          'Connected to Firebase — Buddy & Group alarms ring on phones',
+                          'متصل بفايربيز — منبهات الأصدقاء والمجموعات ترن على هواتفهم',
+                        )
+                      : context.tr(
+                          'Sign in to send & receive Buddy and Group alarms via FCM',
+                          'سجل دخولك لإرسال واستقبال منبهات الأصدقاء والمجموعات',
+                        ),
+                ),
+                trailing: isSignedIn
+                    ? TextButton(
+                        onPressed: () async {
+                          try {
+                            await FirebaseAuth.instance.signOut();
+                          } catch (_) {}
+                          ref.read(currentUserIdProvider.notifier).state = 'local_user';
+                          ref.read(currentUserPhoneProvider.notifier).state = '';
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.remove('user_uid');
+                          await prefs.remove('user_phone');
+                        },
+                        child: Text(context.tr('Sign out', 'خروج')),
+                      )
+                    : FilledButton.tonal(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PhoneAuthScreen(
+                                onAuthenticated: () => Navigator.of(context).pop(),
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(context.tr('Sign in', 'دخول')),
+                      ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.beach_access_rounded,
+                  color: vacationMode
+                      ? const Color(0xFFD97706)
                       : Theme.of(context).colorScheme.primary,
                 ),
-              ),
-              title: Text(
-                isSignedIn
-                    ? '$currentName ($currentPhone)'
-                    : context.tr('Sign in with Phone Number', 'تسجيل الدخول برقم الهاتف'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                isSignedIn
-                    ? context.tr(
-                        'Connected to Firebase — Buddy & Group alarms ring on phones',
-                        'متصل بفايربيز — منبهات الأصدقاء والمجموعات ترن على هواتفهم',
-                      )
-                    : context.tr(
-                        'Sign in to send & receive Buddy and Group alarms via FCM',
-                        'سجل دخولك لإرسال واستقبال منبهات الأصدقاء والمجموعات',
+                title: Text(
+                  context.tr('Vacation Mode (Pause All Alarms)', 'وضع الإجازة (إيقاف مؤقت لكل المنبّهات)'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  vacationMode
+                      ? context.tr(
+                          'All alarms are paused. Toggle off to restore them.',
+                          'كل المنبّهات متوقفة مؤقتاً. أغلقه لإعادة تشغيلها بضغطة واحدة.',
+                        )
+                      : context.tr(
+                          'Temporarily pause all enabled alarms without losing them',
+                          'إيقاف كل المنبّهات المفعّلة مؤقتاً أثناء الإجازة ثم استعادتها لاحقاً',
+                        ),
+                ),
+                value: vacationMode,
+                onChanged: (v) async {
+                  final count = await ref
+                      .read(alarmRepositoryProvider)
+                      .setVacationMode(v);
+                  ref.read(vacationModeProvider.notifier).state = v;
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          v
+                              ? context.tr(
+                                  'Vacation Mode ON — paused $count alarms.',
+                                  'تم تفعيل وضع الإجازة — تم إيقاف $count منبّه مؤقتاً.',
+                                )
+                              : context.tr(
+                                  'Vacation Mode OFF — resumed $count alarms.',
+                                  'تم إنهاء وضع الإجازة — تم إعادة تشغيل $count منبّه.',
+                                ),
+                        ),
                       ),
+                    );
+                  }
+                },
               ),
-              trailing: isSignedIn
-                  ? TextButton(
-                      onPressed: () async {
-                        try {
-                          await FirebaseAuth.instance.signOut();
-                        } catch (_) {}
-                        ref.read(currentUserIdProvider.notifier).state = 'local_user';
-                        ref.read(currentUserPhoneProvider.notifier).state = '';
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.remove('user_uid');
-                        await prefs.remove('user_phone');
-                      },
-                      child: Text(context.tr('Sign out', 'خروج')),
-                    )
-                  : FilledButton.tonal(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => PhoneAuthScreen(
-                              onAuthenticated: () => Navigator.of(context).pop(),
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(context.tr('Sign in', 'دخول')),
-                    ),
-            ),
-          ),
-          // Vacation Mode Card (Pause / Resume all alarms in 1 tap)
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: SwitchListTile(
-              secondary: Icon(
-                Icons.beach_access_rounded,
-                color: vacationMode
-                    ? const Color(0xFFD97706)
-                    : Theme.of(context).colorScheme.primary,
-              ),
-              title: Text(
-                context.tr('Vacation Mode (Pause All Alarms)', 'وضع الإجازة (إيقاف مؤقت لكل المنبّهات)'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                vacationMode
-                    ? context.tr(
-                        'All alarms are paused. Toggle off to restore them.',
-                        'كل المنبّهات متوقفة مؤقتاً. أغلقه لإعادة تشغيلها بضغطة واحدة.',
-                      )
-                    : context.tr(
-                        'Temporarily pause all enabled alarms without losing them',
-                        'إيقاف كل المنبّهات المفعّلة مؤقتاً أثناء الإجازة ثم استعادتها لاحقاً',
-                      ),
-              ),
-              value: vacationMode,
-              onChanged: (v) async {
-                final count = await ref
-                    .read(alarmRepositoryProvider)
-                    .setVacationMode(v);
-                ref.read(vacationModeProvider.notifier).state = v;
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        v
-                            ? context.tr(
-                                'Vacation Mode ON — paused $count alarms.',
-                                'تم تفعيل وضع الإجازة — تم إيقاف $count منبّه مؤقتاً.',
-                              )
-                            : context.tr(
-                                'Vacation Mode OFF — resumed $count alarms.',
-                                'تم إنهاء وضع الإجازة — تم إعادة تشغيل $count منبّه.',
-                              ),
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
+            ],
           ),
 
-          // Prayer Alerts & Adhan Takbir Section (Egypt Regions + Per-Prayer Toggles)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.mosque_rounded,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr(
-                    'Prayer Alerts & Adhan Takbir (Egypt)',
-                    'مواقيت الصلاة وتكبيرة الأذان (مصر)',
-                  ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ],
+          // 2. Appearance, Themes & Language (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'appearance',
+            icon: Icons.palette_rounded,
+            accentColor: Theme.of(context).colorScheme.primary,
+            title: context.tr(
+              'Appearance, Themes & Language',
+              'المظهر والألوان واللغة والويدجت',
             ),
+            subtitle: '${context.tr(activePalette.nameEn, activePalette.nameAr)} • $styleShortLabel',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.brightness_6),
+                title: Text(context.tr('Theme Mode', 'المظهر / النظام')),
+                trailing: DropdownButton<ThemeMode>(
+                  underline: const SizedBox.shrink(),
+                  value: themeMode,
+                  items: [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: Text(context.tr('System', 'النظام')),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: Text(context.tr('Light', 'فاتح')),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: Text(context.tr('Dark', 'داكن')),
+                    ),
+                  ],
+                  onChanged: (v) async {
+                    if (v != null) {
+                      ref.read(themeModeProvider.notifier).state = v;
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('theme_mode', v.name);
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(context.tr('Language', 'اللغة')),
+                trailing: DropdownButton<String>(
+                  underline: const SizedBox.shrink(),
+                  value: locale?.languageCode ?? 'system',
+                  items: [
+                    DropdownMenuItem(
+                      value: 'system',
+                      child: Text(context.tr('System', 'النظام')),
+                    ),
+                    const DropdownMenuItem(value: 'en', child: Text('English')),
+                    const DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                  ],
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    if (v == 'system') {
+                      ref.read(localeProvider.notifier).state = null;
+                      await prefs.remove('locale_code');
+                    } else if (v != null) {
+                      ref.read(localeProvider.notifier).state = Locale(v);
+                      await prefs.setString('locale_code', v);
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.schedule),
+                title: Text(context.tr('24-Hour Time Format', 'نظام 24 ساعة')),
+                value: use24h,
+                onChanged: (v) async {
+                  ref.read(use24HourFormatProvider.notifier).state = v;
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('use_24h_format', v);
+                },
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.color_lens_outlined, size: 20),
+                    const SizedBox(width: 10),
+                    Text(
+                      context.tr('App Color Theme', 'ثيم ألوان التطبيق'),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    context.tr(
+                      'Light & Pastel Themes (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
+                      'ألوان فاتحة ومشرقة (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
+                    ),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                child: Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: AppColorTheme.values
+                      .where((t) => AppTheme.paletteOf(t).isLightTheme)
+                      .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
+                      .toList(),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    context.tr(
+                      'Rich & Deep Themes (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
+                      'ألوان غنية وداكنة (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
+                    ),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                child: Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: AppColorTheme.values
+                      .where((t) => !AppTheme.paletteOf(t).isLightTheme)
+                      .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
+                      .toList(),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                child: Row(
+                  children: [
+                    const Icon(Icons.gradient_rounded, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'Theme Style (Solid / Gradient / Diagonal)',
+                          'نمط الثيم (ثابت / متدرج / متدرج مائل)',
+                        ),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<AppThemeStyle>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.solid,
+                        icon: const Icon(Icons.square_rounded, size: 15),
+                        label: Text(
+                          context.tr('Solid', 'ثابت'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.gradientLinear,
+                        icon: const Icon(Icons.view_stream_rounded, size: 15),
+                        label: Text(
+                          context.tr('Gradient', 'متدرج'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      ButtonSegment<AppThemeStyle>(
+                        value: AppThemeStyle.gradientDiagonal,
+                        icon: const Icon(Icons.south_east_rounded, size: 15),
+                        label: Text(
+                          context.tr('Diagonal ↘', 'متدرج مائل ↘'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                    selected: {themeStyle},
+                    onSelectionChanged: (sel) async {
+                      final next = sel.first;
+                      ref.read(themeStyleProvider.notifier).state = next;
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('theme_style', next.name);
+                    },
+                  ),
+                ),
+              ),
+              Builder(
+                builder: (ctx) {
+                  final previewPalette = AppTheme.paletteOf(colorTheme);
+                  final isDarkTheme = Theme.of(ctx).brightness == Brightness.dark;
+                  final activeExt = Theme.of(ctx).extension<U3mGradientTheme>();
+                  final activeGrad = activeExt?.appBarGradient;
+                  final previewFg = isDarkTheme
+                      ? Colors.white
+                      : previewPalette.appBarForegroundLight;
+
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    height: 62,
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: activeGrad == null
+                          ? (isDarkTheme
+                              ? previewPalette.appBarDark
+                              : previewPalette.appBarLight)
+                          : null,
+                      gradient: activeGrad,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: (isDarkTheme
+                                ? previewPalette.primaryDark
+                                : previewPalette.primaryLight)
+                            .withOpacity(0.35),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDarkTheme ? 0.35 : 0.12),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: previewFg.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            themeStyle == AppThemeStyle.gradientDiagonal
+                                ? Icons.south_east_rounded
+                                : (themeStyle == AppThemeStyle.gradientLinear
+                                    ? Icons.gradient_rounded
+                                    : Icons.palette_rounded),
+                            size: 18,
+                            color: previewFg,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${context.tr(previewPalette.nameEn, previewPalette.nameAr)} • $styleShortLabel',
+                            style: TextStyle(
+                              color: previewFg,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: previewFg.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            context.tr('Live Preview', 'معاينة مباشرة'),
+                            style: TextStyle(
+                              color: previewFg,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.widgets_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'Home Widget Background Opacity',
+                          'شفافية خلفية ويدجت الساعة والمنبّه',
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${(widgetOpacity * 100).round()}%',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Slider(
+                value: widgetOpacity.clamp(0.0, 1.0),
+                min: 0.0,
+                max: 1.0,
+                divisions: 20,
+                onChanged: (val) {
+                  ref.read(widgetOpacityProvider.notifier).state = val;
+                },
+                onChangeEnd: (val) async {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setDouble('widget_opacity', val);
+                  await native.setWidgetOpacity(val);
+                },
+              ),
+            ],
           ),
-          Builder(
-            builder: (context) {
-              final city = PrayerTimesCalculator.cityById(_prayerCityId);
-              final todayPrayerTimes = (_prayerAutoOnline && _todayOnlinePrayerTimes != null)
-                  ? _todayOnlinePrayerTimes!
-                  : PrayerTimesCalculator.computeForDate(
-                      DateTime.now(),
-                      city: city,
-                      perPrayerOffsets: _prayerOffsets,
-                    );
-              final timeFmt = DateFormat(use24h ? 'HH:mm' : 'hh:mm a');
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+
+          // 3. Alarm Ringtones & Sounds (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'sounds',
+            icon: Icons.music_note_rounded,
+            accentColor: const Color(0xFF7C3AED),
+            title: context.tr('Alarm Ringtones & Sounds', 'النغمات والأصوات'),
+            subtitle: displayRingtoneName,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.music_note),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayRingtoneName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              Text(
+                                context.tr(
+                                  'Applied automatically to all new alarms',
+                                  'تُطبق تلقائياً كافتراضية لكل المنبهات الجديدة',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isCustomDefault && defaultRingtoneUri.startsWith('/'))
+                          IconButton.filledTonal(
+                            onPressed: () => _togglePreview(defaultRingtoneUri),
+                            icon: Icon(
+                              _isPreviewing ? Icons.stop : Icons.play_arrow,
+                            ),
+                            tooltip: context.tr('Preview', 'معاينة'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _pickDefaultRingtone,
+                          icon: const Icon(Icons.library_music_outlined, size: 18),
+                          label: Text(
+                            context.tr(
+                              'Choose Main Ringtone',
+                              'اختيار نغمة رئيسية من الهاتف',
+                            ),
+                          ),
+                        ),
+                        if (isCustomDefault)
+                          TextButton.icon(
+                            onPressed: _resetDefaultRingtone,
+                            icon: const Icon(Icons.restore, size: 18),
+                            label: Text(
+                              context.tr(
+                                'Reset to System Tone',
+                                'استعادة نغمة النظام',
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // 4. Prayer Times & Adhan (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'prayer',
+            icon: Icons.mosque_rounded,
+            accentColor: const Color(0xFF0D9488),
+            title: context.tr('Prayer Times & Adhan', 'مواقيت الصلاة وتكبيرة الأذان'),
+            subtitle:
+                '${context.isAr ? prayerCity.nameAr : prayerCity.nameEn} • $enabledPrayerCount/5 ${context.tr('active', 'مفعّلة')}',
+            children: [
+              Builder(
+                builder: (context) {
+                  final city = PrayerTimesCalculator.cityById(_prayerCityId);
+                  final todayPrayerTimes = (_prayerAutoOnline && _todayOnlinePrayerTimes != null)
+                      ? _todayOnlinePrayerTimes!
+                      : PrayerTimesCalculator.computeForDate(
+                          DateTime.now(),
+                          city: city,
+                          perPrayerOffsets: _prayerOffsets,
+                        );
+                  final timeFmt = DateFormat(use24h ? 'HH:mm' : 'hh:mm a');
+                  return Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                       DropdownButtonFormField<String>(
                         value: _prayerCityId,
                         decoration: InputDecoration(
@@ -1328,410 +1981,27 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                       ),
                     ],
                   ),
-                ),
-              );
-            },
+                );
+                },
+              ),
+            ],
           ),
 
-          // Appearance & Language Section (organized cleanly in one modern card)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.palette_rounded,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr('Appearance & Language', 'المظهر واللغة والألوان'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ],
+          // 5. Voice Assistant, Mic & Offline Mode (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'voice',
+            icon: Icons.mic_rounded,
+            accentColor: const Color(0xFFDC2626),
+            title: context.tr(
+              'Voice Assistant, Mic & Offline',
+              'المساعد الصوتي والمايك والأوفلاين',
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.brightness_6),
-                  title: Text(context.tr('Theme Mode', 'المظهر / النظام')),
-                  trailing: DropdownButton<ThemeMode>(
-                    underline: const SizedBox.shrink(),
-                    value: themeMode,
-                    items: [
-                      DropdownMenuItem(
-                        value: ThemeMode.system,
-                        child: Text(context.tr('System', 'النظام')),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.light,
-                        child: Text(context.tr('Light', 'فاتح')),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.dark,
-                        child: Text(context.tr('Dark', 'داكن')),
-                      ),
-                    ],
-                    onChanged: (v) async {
-                      if (v != null) {
-                        ref.read(themeModeProvider.notifier).state = v;
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.setString('theme_mode', v.name);
-                      }
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.language),
-                  title: Text(context.tr('Language', 'اللغة')),
-                  trailing: DropdownButton<String>(
-                    underline: const SizedBox.shrink(),
-                    value: locale?.languageCode ?? 'system',
-                    items: [
-                      DropdownMenuItem(
-                        value: 'system',
-                        child: Text(context.tr('System', 'النظام')),
-                      ),
-                      const DropdownMenuItem(value: 'en', child: Text('English')),
-                      const DropdownMenuItem(value: 'ar', child: Text('العربية')),
-                    ],
-                    onChanged: (v) async {
-                      final prefs = await SharedPreferences.getInstance();
-                      if (v == 'system') {
-                        ref.read(localeProvider.notifier).state = null;
-                        await prefs.remove('locale_code');
-                      } else if (v != null) {
-                        ref.read(localeProvider.notifier).state = Locale(v);
-                        await prefs.setString('locale_code', v);
-                      }
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                // Color Theme Picker (Grouped Light/Pastel + Rich/Deep + Solid/Gradient/Diagonal Style)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.color_lens_outlined, size: 20),
-                      const SizedBox(width: 10),
-                      Text(
-                        context.tr('App Color Theme', 'ثيم ألوان التطبيق'),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      context.tr(
-                        'Light & Pastel Themes (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
-                        'ألوان فاتحة ومشرقة (${AppColorTheme.values.where((t) => AppTheme.paletteOf(t).isLightTheme).length})',
-                      ),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                  child: Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: AppColorTheme.values
-                        .where((t) => AppTheme.paletteOf(t).isLightTheme)
-                        .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
-                        .toList(),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      context.tr(
-                        'Rich & Deep Themes (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
-                        'ألوان غنية وداكنة (${AppColorTheme.values.where((t) => !AppTheme.paletteOf(t).isLightTheme).length})',
-                      ),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-                  child: Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: AppColorTheme.values
-                        .where((t) => !AppTheme.paletteOf(t).isLightTheme)
-                        .map((t) => _buildThemeSwatchChip(context, t, colorTheme, themeStyle))
-                        .toList(),
-                  ),
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.gradient_rounded, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          context.tr(
-                            'Theme Style (Solid / Gradient / Diagonal)',
-                            'نمط الثيم (ثابت / متدرج / متدرج مائل)',
-                          ),
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<AppThemeStyle>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment<AppThemeStyle>(
-                          value: AppThemeStyle.solid,
-                          icon: const Icon(Icons.square_rounded, size: 15),
-                          label: Text(
-                            context.tr('Solid', 'ثابت'),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        ButtonSegment<AppThemeStyle>(
-                          value: AppThemeStyle.gradientLinear,
-                          icon: const Icon(Icons.view_stream_rounded, size: 15),
-                          label: Text(
-                            context.tr('Gradient', 'متدرج'),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        ButtonSegment<AppThemeStyle>(
-                          value: AppThemeStyle.gradientDiagonal,
-                          icon: const Icon(Icons.south_east_rounded, size: 15),
-                          label: Text(
-                            context.tr('Diagonal ↘', 'متدرج مائل ↘'),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                      selected: {themeStyle},
-                      onSelectionChanged: (sel) async {
-                        final next = sel.first;
-                        ref.read(themeStyleProvider.notifier).state = next;
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.setString('theme_style', next.name);
-                      },
-                    ),
-                  ),
-                ),
-                // Live Gradient Preview Banner
-                Builder(
-                  builder: (ctx) {
-                    final activePalette = AppTheme.paletteOf(colorTheme);
-                    final isDarkTheme = Theme.of(ctx).brightness == Brightness.dark;
-                    final activeExt = Theme.of(ctx).extension<U3mGradientTheme>();
-                    final activeGrad = activeExt?.appBarGradient;
-                    final styleLabel = themeStyle == AppThemeStyle.solid
-                        ? context.tr('Solid', 'ثابت')
-                        : (themeStyle == AppThemeStyle.gradientLinear
-                            ? context.tr('Gradient', 'متدرج')
-                            : context.tr('Diagonal ↘', 'متدرج مائل ↘'));
-                    final previewFg = isDarkTheme
-                        ? Colors.white
-                        : activePalette.appBarForegroundLight;
-
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      height: 62,
-                      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: activeGrad == null
-                            ? (isDarkTheme
-                                ? activePalette.appBarDark
-                                : activePalette.appBarLight)
-                            : null,
-                        gradient: activeGrad,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: (isDarkTheme
-                                  ? activePalette.primaryDark
-                                  : activePalette.primaryLight)
-                              .withOpacity(0.35),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(isDarkTheme ? 0.35 : 0.12),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: previewFg.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              themeStyle == AppThemeStyle.gradientDiagonal
-                                  ? Icons.south_east_rounded
-                                  : (themeStyle == AppThemeStyle.gradientLinear
-                                      ? Icons.gradient_rounded
-                                      : Icons.palette_rounded),
-                              size: 18,
-                              color: previewFg,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '${context.tr(activePalette.nameEn, activePalette.nameAr)} • $styleLabel',
-                              style: TextStyle(
-                                color: previewFg,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: previewFg.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              context.tr('Live Preview', 'معاينة مباشرة'),
-                              style: TextStyle(
-                                color: previewFg,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.schedule),
-                  title: Text(context.tr('24-Hour Time Format', 'نظام 24 ساعة')),
-                  value: use24h,
-                  onChanged: (v) async {
-                    ref.read(use24HourFormatProvider.notifier).state = v;
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('use_24h_format', v);
-                  },
-                ),
-                const Divider(height: 1),
-                // Home Screen Widget Transparency Control
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.widgets_outlined,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          context.tr(
-                            'Home Widget Background Opacity',
-                            'شفافية خلفية ويدجت الساعة والمنبّه',
-                          ),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${(widgetOpacity * 100).round()}%',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Slider(
-                  value: widgetOpacity.clamp(0.0, 1.0),
-                  min: 0.0,
-                  max: 1.0,
-                  divisions: 20,
-                  onChanged: (val) {
-                    ref.read(widgetOpacityProvider.notifier).state = val;
-                  },
-                  onChangeEnd: (val) async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setDouble('widget_opacity', val);
-                    await native.setWidgetOpacity(val);
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          // Voice Assistant & Red Mic Button Settings
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                const Icon(Icons.mic_rounded, size: 18, color: Color(0xFFDC2626)),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr(
-                    'Voice Assistant & Mic Button',
-                    'المساعد الصوتي وزر المايك الدائري',
-                  ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              children: [
+            subtitle:
+                '${context.tr('Mic opacity', 'شفافية المايك')}: ${(micOpacity * 100).round()}% • ${context.tr('Offline', 'أوفلاين')}: $overallOfflineStatusText',
+            badgeText: overallOfflineStatusText,
+            badgeColor: overallOfflineStatusColor,
+            children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.bolt_rounded),
                   title: Text(
@@ -1852,38 +2122,26 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                   onTap: () => voice.installArabicTtsVoice(),
                 ),
-              ],
-            ),
-          ),
-          const Divider(),
-
-          // Offline Voice Mode Section (الوضع الأوفلاين)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  context.tr('Offline Mode', 'الوضع الأوفلاين'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        context.tr('Offline Mode', 'الوضع الأوفلاين'),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                       ),
+                      IconButton(
+                        icon: const Icon(Icons.refresh, size: 20),
+                        tooltip: context.tr('Refresh status', 'تحديث الحالة'),
+                        onPressed: _refreshOfflineStatus,
+                      ),
+                    ],
+                  ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.refresh, size: 20),
-                  tooltip: context.tr('Refresh status', 'تحديث الحالة'),
-                  onPressed: _refreshOfflineStatus,
-                ),
-              ],
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
                   SwitchListTile(
                     secondary: const Icon(Icons.cloud_off_rounded),
                     title: Text(
@@ -2180,123 +2438,25 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
+                const SizedBox(height: 10),
+            ],
           ),
-          const Divider(),
 
-          // Main Default Ringtone Section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              context.tr(
-                'Main Default Alarm Ringtone',
-                'نغمة المنبه الرئيسية (الافتراضية)',
-              ),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+          // 6. Backup & Restore (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'backup',
+            icon: Icons.cloud_done_rounded,
+            accentColor: const Color(0xFF0284C7),
+            title: context.tr(
+              'Backup & Restore',
+              'النسخ الاحتياطي والاستعادة',
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.music_note),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayRingtoneName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                            Text(
-                              context.tr(
-                                'Applied automatically to all new alarms',
-                                'تُطبق تلقائياً كافتراضية لكل المنبهات الجديدة',
-                              ),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (isCustomDefault && defaultRingtoneUri.startsWith('/'))
-                        IconButton.filledTonal(
-                          onPressed: () => _togglePreview(defaultRingtoneUri),
-                          icon: Icon(
-                            _isPreviewing ? Icons.stop : Icons.play_arrow,
-                          ),
-                          tooltip: context.tr('Preview', 'معاينة'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: _pickDefaultRingtone,
-                        icon: const Icon(Icons.library_music_outlined, size: 18),
-                        label: Text(
-                          context.tr(
-                            'Choose Main Ringtone',
-                            'اختيار نغمة رئيسية من الهاتف',
-                          ),
-                        ),
-                      ),
-                      if (isCustomDefault)
-                        TextButton.icon(
-                          onPressed: _resetDefaultRingtone,
-                          icon: const Icon(Icons.restore, size: 18),
-                          label: Text(
-                            context.tr(
-                              'Reset to System Tone',
-                              'استعادة نغمة النظام',
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+            subtitle: context.tr(
+              'Save, share or restore all alarms',
+              'حفظ ومشاركة واستعادة جميع المنبهات',
             ),
-          ),
-          const Divider(),
-
-          // Backup & Restore Section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              context.tr(
-                'Backup & Restore Alarms',
-                'النسخ الاحتياطي واستعادة المنبهات',
-              ),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              children: [
+            children: [
                 ListTile(
                   leading: const Icon(Icons.save_alt),
                   title: Text(
@@ -2347,36 +2507,24 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ),
                   onTap: _restoreBackup,
                 ),
-              ],
-            ),
+            ],
           ),
-          // Permissions, Reliability & Help Section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.shield_rounded,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr(
-                    'Permissions, Reliability & Help',
-                    'الصلاحيات والاعتمادية والمساعدة',
-                  ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ],
+
+          // 7. Permissions, Help & About (collapsed by default)
+          _buildSettingsAccordion(
+            context: context,
+            sectionKey: 'system',
+            icon: Icons.shield_rounded,
+            accentColor: const Color(0xFFD97706),
+            title: context.tr(
+              'Permissions, Help & About',
+              'الصلاحيات والمساعدة وعن التطبيق',
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              children: [
+            subtitle: context.tr(
+              'Lock-screen alerts, battery guide & app info',
+              'أذونات القفل والبطارية ودليل الاستخدام وعن التطبيق',
+            ),
+            children: [
                 ListTile(
                   leading: Icon(
                     Icons.help_center_rounded,
@@ -2491,126 +2639,115 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Text(
-              context.tr('About App', 'عن التطبيق'),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.fromLTRB(14, 6, 14, 28),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0A1F4D), Color(0xFF10347A)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.18),
-                width: 1.1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF051230).withOpacity(0.75),
-                  blurRadius: 24,
-                  spreadRadius: 2.5,
-                  offset: const Offset(0, 10),
-                ),
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.45),
-                  blurRadius: 12,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.alarm_on_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      context.tr('About App', 'عن التطبيق'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr(
-                    'U3m Alarm — a flexible, fully customizable alarm app designed to fit all your daily scheduling and reminder needs.',
-                    'تطبيق U3m alarm — تطبيق منبه مرن يسمح بكل التخصيصات لتناسب جميع احتياجاتك اليومية.',
-                  ),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    height: 1.65,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
+                  margin: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.code_rounded,
-                        color: Colors.white,
-                        size: 16,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0A1F4D), Color(0xFF10347A)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.18),
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF051230).withOpacity(0.75),
+                        blurRadius: 24,
+                        spreadRadius: 2.5,
+                        offset: const Offset(0, 10),
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          context.tr(
-                            'Developed by: Yousry Mahmoud Naiem',
-                            'تطوير/ Yousry Mahmoud Naiem',
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.45),
+                        blurRadius: 12,
+                        spreadRadius: 0,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.alarm_on_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                          const SizedBox(width: 10),
+                          Text(
+                            context.tr('About App', 'عن التطبيق'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        context.tr(
+                          'U3m Alarm — a flexible, fully customizable alarm app designed to fit all your daily scheduling and reminder needs.',
+                          'تطبيق U3m alarm — تطبيق منبه مرن يسمح بكل التخصيصات لتناسب جميع احتياجاتك اليومية.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          height: 1.65,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.code_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                context.tr(
+                                  'Developed by: Yousry Mahmoud Naiem',
+                                  'تطوير/ Yousry Mahmoud Naiem',
+                                ),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
           const SizedBox(height: 16),
         ],
