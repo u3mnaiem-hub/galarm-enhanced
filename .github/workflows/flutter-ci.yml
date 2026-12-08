@@ -12,6 +12,8 @@ concurrency:
 jobs:
   build_apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -33,8 +35,9 @@ jobs:
             ~/.pub-cache
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-flutter-gradle-${{ hashFiles('pubspec.yaml', '.github/workflows/flutter-ci.yml') }}
+          key: ${{ runner.os }}-flutter-gradle-v1-${{ hashFiles('pubspec.yaml') }}
           restore-keys: |
+            ${{ runner.os }}-flutter-gradle-v1-
             ${{ runner.os }}-flutter-gradle-
 
       - name: Scaffold Flutter Android Gradle wrapper around project sources
@@ -110,6 +113,25 @@ jobs:
         with:
           name: U3m Alarm
           path: build/app/outputs/flutter-apk/U3m Alarm.apk
+
+      - name: Publish Direct Download APK (GitHub Release)
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          TAG="v${VERSION/+/-}"
+          APK_FILE="build/app/outputs/flutter-apk/U3m-Alarm.apk"
+          cp "build/app/outputs/flutter-apk/U3m Alarm.apk" "$APK_FILE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
+            gh release edit "$TAG" --title "U3m Alarm v${VERSION}" --latest
+          else
+            gh release create "$TAG" "$APK_FILE" \
+              --title "U3m Alarm v${VERSION}" \
+              --notes "Direct APK download for U3m Alarm v${VERSION} (${GITHUB_SHA::7})." \
+              --latest
+          fi
 
       - name: Send APK to Telegram
         if: success()
