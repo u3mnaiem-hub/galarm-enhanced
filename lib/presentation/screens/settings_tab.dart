@@ -2770,7 +2770,6 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                             const Flexible(
                               child: SelectableText(
                                 'u3mnaiem@gmail.com',
-                                textDirection: TextDirection.ltr,
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
