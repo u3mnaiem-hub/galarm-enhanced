@@ -166,7 +166,7 @@ class AppDatabase extends _$AppDatabase {
             // Newest created alarms first (rowid grows with each new insert and is
             // preserved on updates, so edited/toggled alarms keep their position).
             ..orderBy([
-              (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+              (t) => OrderingTerm.desc(CustomExpression<int>('rowid')),
             ]))
           .watch();
 
