@@ -163,7 +163,11 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<AlarmsTableData>> watchActiveAlarms() =>
       (select(alarmsTable)
             ..where((t) => t.isDeleted.equals(false))
-            ..orderBy([(t) => OrderingTerm.asc(t.startAtUtc)]))
+            // Newest created alarms first (rowid grows with each new insert and is
+            // preserved on updates, so edited/toggled alarms keep their position).
+            ..orderBy([
+              (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+            ]))
           .watch();
 
   Future<void> upsertAlarm(AlarmsTableCompanion entry) =>

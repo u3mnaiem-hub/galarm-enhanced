@@ -182,6 +182,14 @@ class VoiceAlarmParser {
     'اعملي منبه',
     'ذكرني',
     'ذكّرني',
+    'عندي',
+    'عندى',
+    'سجلي',
+    'سجلى',
+    'سجل لي',
+    'قيد عندك',
+    'اعمل لي منبه',
+    'اعملي',
     'منبه',
     'تذكير',
     'alarm',
@@ -451,6 +459,12 @@ class VoiceAlarmParser {
       'اعمل منبه',
       'اعملي منبه',
       'ذكرني',
+      'عندي',
+      'سجلي',
+      'سجل لي',
+      'قيد عندك',
+      'اعملي',
+      'اعمل لي منبه',
       'wake me',
       'remind',
     ]);
@@ -500,10 +514,18 @@ class VoiceAlarmParser {
       }
     }
 
-    // 4. Relative time ("بعد ساعة", "كمان ساعتين", "كمان ١٠ دقايق", "بعد نص ساعة", "كمان ساعة ونص")
+    // 4. Relative time ("بعد ساعة", "كمان ساعتين", "كمان ١٠ دقايق", "كمان يومين", "بعد اسبوع")
     final relativeDuration = _extractRelativeDuration(lower);
     if (relativeDuration != null) {
-      final dt = now.add(relativeDuration);
+      var dt = now.add(relativeDuration);
+      if (relativeDuration.inMinutes >= 1440 &&
+          relativeDuration.inMinutes % 1440 == 0) {
+        final explicitT =
+            _extractTimeWithPeriodFlag(_replaceArabicNumberWords(lower), now).$1;
+        if (explicitT != null) {
+          dt = DateTime(dt.year, dt.month, dt.day, explicitT.$1, explicitT.$2);
+        }
+      }
       final title = _extractCreateTitle(digitsNormalized);
       final finalTitle = title.isEmpty ? 'منبه صوتي' : title;
       final structured = StructuredVoiceAlarmResult(
@@ -911,6 +933,31 @@ class VoiceAlarmParser {
     if (nMins != null) {
       return Duration(minutes: int.parse(nMins.group(1)!));
     }
+    // Days / weeks / months: "يومين", "N ايام", "اسبوع", "اسبوعين", "N اسابيع", "شهر"
+    if (RegExp(r'^يومين').hasMatch(tail)) return const Duration(days: 2);
+    if (RegExp(r'^اسبوعين').hasMatch(tail)) return const Duration(days: 14);
+    if (RegExp(r'^اسبوع(?![\u0600-\u06FF])').hasMatch(tail)) {
+      return const Duration(days: 7);
+    }
+    if (RegExp(r'^شهرين').hasMatch(tail)) return const Duration(days: 60);
+    if (RegExp(r'^شهر(?![\u0600-\u06FF])').hasMatch(tail)) {
+      return const Duration(days: 30);
+    }
+    if (RegExp(r'^يوم(?![\u0600-\u06FF])').hasMatch(tail)) {
+      return const Duration(days: 1);
+    }
+    final nDays = RegExp(r'^(\d{1,3})\s*(?:ايام|يوم)(?![\u0600-\u06FF])').firstMatch(tail);
+    if (nDays != null) {
+      return Duration(days: int.parse(nDays.group(1)!));
+    }
+    final nWeeks = RegExp(r'^(\d{1,2})\s*(?:اسابيع|اسبوع)(?![\u0600-\u06FF])').firstMatch(tail);
+    if (nWeeks != null) {
+      return Duration(days: 7 * int.parse(nWeeks.group(1)!));
+    }
+    final nMonths = RegExp(r'^(\d{1,2})\s*(?:شهور|اشهر|شهر)(?![\u0600-\u06FF])').firstMatch(tail);
+    if (nMonths != null) {
+      return Duration(days: 30 * int.parse(nMonths.group(1)!));
+    }
     return null;
   }
 
@@ -1169,6 +1216,25 @@ class VoiceAlarmParser {
     // Strip diacritics and tatweel so regexes match cleanly regardless of STT spelling
     var cleaned = raw.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '');
 
+    // 0. Remove relative day/week/month phrases and day-of-month dates
+    //    e.g. "كمان يومين", "بعد 3 ايام", "بعد اسبوع", "يوم 12 في الشهر"
+    cleaned = cleaned.replaceAll(
+      RegExp(
+        r'(?:في\s+خلال|فى\s+خلال|بعد|كمان|خلال)\s+(?:(?:يومين|اسبوعين|أسبوعين|اسبوع|أسبوع|شهرين|شهر)(?![\u0600-\u06FF])|(?:\d+|واحد|واحدة|واحده|ثلاثة|ثلاثه|تلاتة|تلاته|أربعة|اربعة|اربعه|خمسة|خمسه|ستة|سته|سبعة|سبعه|عشرة|عشره)\s*(?:اسابيع|أسابيع|اسبوع|أسبوع|شهور|أشهر|اشهر|شهر|ايام|أيام|يوم)(?![\u0600-\u06FF]))',
+      ),
+      ' ',
+    );
+    cleaned = cleaned.replaceAll(
+      RegExp(
+        r'(?:(?:في|فى|من)\s+)?(?:يوم|تاريخ)\s*\d{1,2}(?:\s*[/\-]\s*\d{1,2})?(?:\s*(?:في|فى|من)\s*(?:ال)?شهر(?:\s*\d{1,2})?)?',
+      ),
+      ' ',
+    );
+    cleaned = cleaned.replaceAll(
+      RegExp(r'(?:في|فى|من)\s+(?:ال)?شهر(?![\u0600-\u06FF])\s*(?:ده|دا|الجاي|الجاى|القادم)?'),
+      ' ',
+    );
+
     // 1. Remove relative duration phrases (beginning, middle, or end of utterance)
     //    e.g. "كمان ساعه", "كمان ساعة واحدة", "بعد نص ساعه", "كمان ١٠ دقايق", "بعد ساعتين ونص"
     cleaned = cleaned.replaceAll(
@@ -1190,7 +1256,7 @@ class VoiceAlarmParser {
     cleaned = cleaned
         .replaceAll(
           RegExp(
-            r'(?<![\u0600-\u06FF])(لو سمحت|من فضلك|ممكن|عايزك|عاوزك|اريدك|أريدك|ظبطلي منبه|ظبطلى منبه|اضبطلي منبه|اضبطلى منبه|ضبطلي منبه|ضبطلى منبه|حطلي منبه|حطلى منبه|عايز منبه|عاوز منبه|اعملي منبه|اعملى منبه|اعمل لي منبه|اعمل لى منبه|اعمل منبه|اضبط لي منبه|اضبط لى منبه|اضبط منبه|حط لي منبه|حط لى منبه|حط منبه|ظبطلي|ظبطلى|اضبطلي|اضبطلى|ضبطلي|ضبطلى|حطلي|حطلى|اعملي|اعملى|تفكرني|تفكرنى|فكرني|فكرنى|تنبهني|تنبهنى|نبهني|نبهنى|تصحيني|تصحينى|صحيني|صحينى|تذكرني|تذكرنى|ذكرني|ذكرنى|اعمل|اضبط|ضبط|منبه|جماعي|جماعى|لصديق|بعد بكرة|بعد بكره|بعد بكرا|بعد غد|بكرة|بكره|بكرا|غدا|النهاردة|النهارده|اليوم|الليلة|الليله|الأسبوع الجاي|الاسبوع الجاي|الأسبوع الجاى|الاسبوع الجاى|الأسبوع القادم|الاسبوع القادم|كل يوم|يوميا|يومي|يومى|كل أسبوع|كل اسبوع|أسبوعيا|اسبوعيا|كل شهر|شهريا|كل ساعة|كل ساعه|بعد نص الليل|بعد نصف الليل|نص الليل|نصف الليل|الصبح|صباحا|مساءا|مساء|بالليل|بليل|الضهر|الظهر|العصر|المغرب|العشاء|العشا|الفجر|ونص|ونصف|وربع|وتلت|وثلث|إلا ربع|الا ربع|إلا تلت|الا تلت|وخمسة|وخمسه|وعشرة|وعشره)(?![\u0600-\u06FF])',
+            r'(?<![\u0600-\u06FF])(لو سمحت|من فضلك|ممكن|قيد عندك|سجل لي منبه|سجل لى منبه|سجلي منبه|سجلى منبه|سجلي|سجلى|سجل لي|سجل لى|عندي|عندى|اعمل لي|اعمل لى|عايزك|عاوزك|اريدك|أريدك|ظبطلي منبه|ظبطلى منبه|اضبطلي منبه|اضبطلى منبه|ضبطلي منبه|ضبطلى منبه|حطلي منبه|حطلى منبه|عايز منبه|عاوز منبه|اعملي منبه|اعملى منبه|اعمل لي منبه|اعمل لى منبه|اعمل منبه|اضبط لي منبه|اضبط لى منبه|اضبط منبه|حط لي منبه|حط لى منبه|حط منبه|ظبطلي|ظبطلى|اضبطلي|اضبطلى|ضبطلي|ضبطلى|حطلي|حطلى|اعملي|اعملى|تفكرني|تفكرنى|فكرني|فكرنى|تنبهني|تنبهنى|نبهني|نبهنى|تصحيني|تصحينى|صحيني|صحينى|تذكرني|تذكرنى|ذكرني|ذكرنى|اعمل|اضبط|ضبط|منبه|جماعي|جماعى|لصديق|بعد بكرة|بعد بكره|بعد بكرا|بعد غد|بكرة|بكره|بكرا|غدا|النهاردة|النهارده|اليوم|الليلة|الليله|الأسبوع الجاي|الاسبوع الجاي|الأسبوع الجاى|الاسبوع الجاى|الأسبوع القادم|الاسبوع القادم|كل يوم|يوميا|يومي|يومى|كل أسبوع|كل اسبوع|أسبوعيا|اسبوعيا|كل شهر|شهريا|كل ساعة|كل ساعه|بعد نص الليل|بعد نصف الليل|نص الليل|نصف الليل|الصبح|صباحا|مساءا|مساء|بالليل|بليل|الضهر|الظهر|العصر|المغرب|العشاء|العشا|الفجر|ونص|ونصف|وربع|وتلت|وثلث|إلا ربع|الا ربع|إلا تلت|الا تلت|وخمسة|وخمسه|وعشرة|وعشره)(?![\u0600-\u06FF])',
           ),
           ' ',
         )

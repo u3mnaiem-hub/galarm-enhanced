@@ -598,7 +598,7 @@ class AlarmRingingService : Service() {
                     }
                     tts.language = chosen
                     tts.setSpeechRate(0.95f)
-                    val phrase = if (chosen.language == "ar") "حان موعد $title" else "Alarm: $title"
+                    val phrase = title
                     val runnable = object : Runnable {
                         override fun run() {
                             try {

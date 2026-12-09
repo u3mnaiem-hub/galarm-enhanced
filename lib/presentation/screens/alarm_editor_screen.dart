@@ -1361,9 +1361,11 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                       (f) => DropdownMenuItem(
                         value: f,
                         child: Text(
-                          context.trLabel(
-                            f.name == 'none' ? 'NONE' : f.name.toUpperCase(),
-                          ),
+                          f == RepeatFrequency.custom
+                              ? 'CUSTOM / تخصيص'
+                              : context.trLabel(
+                                  f.name == 'none' ? 'NONE' : f.name.toUpperCase(),
+                                ),
                         ),
                       ),
                     )
@@ -1415,12 +1417,33 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                   spacing: 6,
                   children: List.generate(7, (i) {
                     final day = i + 1;
-                    final labels = context.isAr
-                        ? ['إ', 'ث', 'ر', 'خ', 'ج', 'س', 'ح']
-                        : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+                    const labelsAr = ['إ', 'ث', 'ر', 'خ', 'ج', 'س', 'ح'];
+                    const labelsEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                     final selected = _weekdays.contains(day);
                     return FilterChip(
-                      label: Text(labels[i]),
+                      visualDensity: VisualDensity.compact,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                      label: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            labelsAr[i],
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              height: 1.1,
+                            ),
+                          ),
+                          Text(
+                            labelsEn[i],
+                            style: const TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w600,
+                              height: 1.0,
+                            ),
+                          ),
+                        ],
+                      ),
                       selected: selected,
                       onSelected: (v) {
                         setState(() {

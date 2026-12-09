@@ -2639,8 +2639,12 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     ),
                   ),
                 ),
-                Container(
-                  margin: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+            ],
+          ),
+
+          // About App — standalone card (separate from Permissions & Help)
+          Container(
+                  margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -2744,11 +2748,42 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.email_outlined,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            const Flexible(
+                              child: SelectableText(
+                                'u3mnaiem@gmail.com',
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-            ],
-          ),
           const SizedBox(height: 16),
         ],
       ),
