@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -15,15 +16,21 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.galarmenhanced.app.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -181,34 +188,15 @@ class AlarmActivity : Activity(), SensorEventListener {
         val currentTimeStr = timeFmt.format(Date())
         val originalTimeStr = timeFmt.format(Date(triggerMillis))
 
+        val bgColor = Color.parseColor("#05060A")
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#11131A"))
-            setPadding(56, 72, 56, 72)
-        }
-
-        val appHeaderView = TextView(this).apply {
-            text = "U3m Alarm"
-            textSize = 16f
-            setTextColor(Color.parseColor("#80CBC4"))
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 12)
-        }
-
-        val timeView = TextView(this).apply {
-            text = currentTimeStr
-            textSize = 48f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-
-        val titleView = TextView(this).apply {
-            text = title
-            textSize = 26f
-            setTextColor(Color.parseColor("#80CBC4"))
-            gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 10)
+            setBackgroundColor(bgColor)
+            setPadding(dp(20), dp(28), dp(20), dp(28))
         }
 
         val descriptionText = buildString {
@@ -216,30 +204,136 @@ class AlarmActivity : Activity(), SensorEventListener {
                 append(notes)
             }
             if (currentSnoozeCount > 0) {
-                if (isNotEmpty()) append("\n\n")
+                if (isNotEmpty()) append("\n")
                 append("Original: $originalTimeStr • Snooze #$currentSnoozeCount")
             }
         }
 
-        val notesView = TextView(this).apply {
-            text = if (descriptionText.isNotBlank()) descriptionText else "Alarm is ringing"
-            textSize = 16f
-            setTextColor(Color.parseColor("#E0E0E0"))
+        val noteContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 0, 0, dp(20))
+            }
+        }
+
+        val noteBgImage = ImageView(this).apply {
+            setImageResource(R.drawable.sticky_note_bg)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val noteTextOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            rotation = -1.5f
+            setPadding(dp(34), dp(58), dp(34), dp(50))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val appHeaderView = TextView(this).apply {
+            text = "U3m Alarm"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#00796B"))
             gravity = Gravity.CENTER
-            setPadding(16, 4, 16, 28)
+        }
+
+        val centerTextBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        val titleView = TextView(this).apply {
+            text = title
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#14171C"))
+            gravity = Gravity.CENTER
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setAutoSizeTextTypeUniformWithConfiguration(
+                    18,
+                    30,
+                    2,
+                    TypedValue.COMPLEX_UNIT_SP
+                )
+            }
+        }
+
+        val notesView = TextView(this).apply {
+            text = descriptionText
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#00695C"))
+            gravity = Gravity.CENTER
+            maxLines = 4
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(8), 0, 0)
+            visibility = if (descriptionText.isNotBlank()) View.VISIBLE else View.GONE
+        }
+
+        centerTextBox.addView(titleView)
+        centerTextBox.addView(notesView)
+
+        val timeDivider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#4D00796B"))
+            layoutParams = LinearLayout.LayoutParams(dp(120), dp(1)).apply {
+                setMargins(0, 0, 0, dp(6))
+            }
+        }
+
+        val timeView = TextView(this).apply {
+            text = currentTimeStr
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#1F2937"))
+            gravity = Gravity.CENTER
+        }
+
+        noteTextOverlay.addView(appHeaderView)
+        noteTextOverlay.addView(centerTextBox)
+        noteTextOverlay.addView(timeDivider)
+        noteTextOverlay.addView(timeView)
+
+        noteContainer.addView(noteBgImage)
+        noteContainer.addView(noteTextOverlay)
+
+        noteContainer.post {
+            val w = noteContainer.width
+            val h = noteContainer.height
+            if (w > 0 && h > 0) {
+                noteTextOverlay.setPadding(
+                    (w * 0.10f).toInt(),
+                    (h * 0.18f).toInt(),
+                    (w * 0.10f).toInt(),
+                    (h * 0.16f).toInt()
+                )
+            }
         }
 
         val lp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            setMargins(0, 12, 0, 12)
+            setMargins(0, dp(6), 0, dp(6))
         }
 
-        root.addView(appHeaderView)
-        root.addView(timeView)
-        root.addView(titleView)
-        root.addView(notesView)
+        root.addView(noteContainer)
 
         // Optional interactive checklist inside the alarm screen
         val checklistRaw = payload.optString("checklistItemsJson", "[]")
@@ -389,7 +483,7 @@ class AlarmActivity : Activity(), SensorEventListener {
         root.addView(snoozeBtn)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor("#11131A"))
+            setBackgroundColor(bgColor)
             addView(root)
         }
         setContentView(scroll)
