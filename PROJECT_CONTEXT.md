@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-14 (local):** Split `U3m Alarm Glass` widget into semi-transparent smoked interior (`widget_glass_fill.png`, controlled 0–100% by Settings `widget_opacity` slider) + crisp 3D crystal rim (`widget_glass_bg.png`) in `widget_u3m_alarm_glass.xml` and `U3mAlarmGlassWidgetProvider.kt`.
 - **2026-12-14 (local):** Added second crystal-glass home screen widget `U3m Alarm Glass` (`U3mAlarmGlassWidgetProvider.kt`, `widget_u3m_alarm_glass.xml`, `u3m_alarm_glass_widget_info.xml`, `widget_glass_alarm_pill.xml`, `widget_glass_bg.png`, `widget_glass_mic_red.png`, `widget_glass_mic_green.png`, `AndroidManifest.xml`), synced updates from `U3mAlarmWidgetProvider.updateAllWidgets`.
 - **2026-12-14 (local):** Battery & notification optimization + card time consistency: replaced 15s `RTC_WAKEUP` polling with 30m inexact `RTC` fallback (`SharedAlarmSyncReceiver.kt`), removed 35ms auto-scroll timer & anchored non-hourly card time to `startAtUtc.toLocal()` (`alarms_tab.dart`), and suppressed duplicate heads-up notification when screen is unlocked (`AlarmRingingService.kt`).
 - **2026-12-14 (local):** Redesigned `AlarmActivity` ringing screen to display alarm title (large), optional notes (medium-small), and time (medium) inside a realistic tilted yellow sticky note (`sticky_note_bg.jpg`) above Stop/Snooze buttons (`AlarmActivity.kt`, `res/drawable-nodpi/sticky_note_bg.jpg`).

@@ -4,6 +4,16 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Semi-transparent smoked-glass interior layer (controlled by Settings -> Widget Opacity) -->
+    <ImageView
+        android:id="@+id/widget_glass_tint_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_glass_fill" />
+
+    <!-- 3D Liquid-Crystal Glass Beveled Rim & Top Reflection -->
     <ImageView
         android:id="@+id/widget_glass_bg_image"
         android:layout_width="match_parent"

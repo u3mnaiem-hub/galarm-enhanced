@@ -88,11 +88,13 @@ class U3mAlarmGlassWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_u3m_alarm_glass)
 
-            // Keep crystal frame visible while respecting user opacity preference (minimum 0.45 so glass rim stays clear)
+            // Control the semi-transparent smoked-glass interior opacity from Settings (0%..100%),
+            // while keeping the 3D crystal glass rim crisp and bright.
             val prefs = context.getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
-            val opacity = prefs.getFloat("widget_opacity", 0.90f).coerceIn(0.45f, 1.0f)
-            val alphaInt = (opacity * 255f).toInt().coerceIn(115, 255)
-            views.setInt(R.id.widget_glass_bg_image, "setImageAlpha", alphaInt)
+            val opacity = prefs.getFloat("widget_opacity", 0.75f).coerceIn(0.0f, 1.0f)
+            val tintAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
+            views.setInt(R.id.widget_glass_tint_image, "setImageAlpha", tintAlpha)
+            views.setInt(R.id.widget_glass_bg_image, "setImageAlpha", 255)
 
             val next = findNextUpcomingAlarm(context)
             if (next != null) {
