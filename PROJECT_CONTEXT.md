@@ -42,7 +42,7 @@
 - `lib/presentation/widgets/voice_assistant_sheet.dart`: Live STT, transcript UI, `speakAndWait` confirmation, text fallback.
 - `android/.../kotlin/com/galarmenhanced/app/`:
   - `MainActivity.kt`: MethodChannel handlers (`scheduleExactAlarm`, Adhan preview, backups, voice memo, widget opacity).
-  - `alarm/`: `AlarmRingingService.kt`, `AlarmActivity.kt`, `AlarmReceiver.kt`, `AlarmRepeatHelper.kt`, `BootCompletedReceiver.kt`, `PreAlarmReceiver.kt`, `PrayerTimesHelper.kt`, `SharedAlarmSyncReceiver.kt`, `U3mAlarmWidgetProvider.kt`.
+  - `alarm/`: `AlarmRingingService.kt`, `AlarmActivity.kt`, `AlarmReceiver.kt`, `AlarmRepeatHelper.kt`, `BootCompletedReceiver.kt`, `PreAlarmReceiver.kt`, `PrayerTimesHelper.kt`, `SharedAlarmSyncReceiver.kt`, `U3mAlarmWidgetProvider.kt`, `U3mAlarmGlassWidgetProvider.kt`.
   - `voice/`: `VoiceAssistantChannel.kt` (`SpeechRecognizer` + `TextToSpeech` `speakAndWait`), `VoskOfflineEngine.kt`.
 - `test/`: `voice_alarm_parser_test.dart`, `voice_engine_selector_test.dart`, `recurrence_calculator_test.dart`, `alarm_form_widget_test.dart`.
 
@@ -53,7 +53,7 @@
 - **Settings** (`settings_tab.dart`): Working (7 collapsible accordion sections + standalone About card with developer email).
 - **Prayer Times & Adhan** (`prayer_times_calculator.dart`, `PrayerTimesHelper.kt`, `settings_tab.dart`): Working (Egypt regions, online sync + astronomical fallback, 4 Adhan sounds).
 - **Buddies, Groups, Chat & Sync** (`buddies_screen.dart`, `groups_screen.dart`, `firestore_service.dart`, `SharedAlarmSyncReceiver.kt`): Working (requires Firebase sign-in).
-- **Home Widget** (`U3mAlarmWidgetProvider.kt`): Working (clock, next alarm, voice trigger, Masrofy floating mic `masrofy://assistant`).
+- **Home Widgets** (`U3mAlarmWidgetProvider.kt`, `U3mAlarmGlassWidgetProvider.kt`): Working (classic widget + second 3D crystal-glass widget `U3m Alarm Glass` with clock, date, next-alarm gold pill, red voice orb, and green Masrofy orb `masrofy://assistant`).
 - **Backup & Restore** (`alarm_repository.dart`, `MainActivity.kt`): Working (local save, share, import; warns on missing custom ringtones).
 
 ## 5. Important Design Decisions & Special Setup
@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-14 (local):** Added second crystal-glass home screen widget `U3m Alarm Glass` (`U3mAlarmGlassWidgetProvider.kt`, `widget_u3m_alarm_glass.xml`, `u3m_alarm_glass_widget_info.xml`, `widget_glass_alarm_pill.xml`, `widget_glass_bg.png`, `widget_glass_mic_red.png`, `widget_glass_mic_green.png`, `AndroidManifest.xml`), synced updates from `U3mAlarmWidgetProvider.updateAllWidgets`.
 - **2026-12-14 (local):** Battery & notification optimization + card time consistency: replaced 15s `RTC_WAKEUP` polling with 30m inexact `RTC` fallback (`SharedAlarmSyncReceiver.kt`), removed 35ms auto-scroll timer & anchored non-hourly card time to `startAtUtc.toLocal()` (`alarms_tab.dart`), and suppressed duplicate heads-up notification when screen is unlocked (`AlarmRingingService.kt`).
 - **2026-12-14 (local):** Redesigned `AlarmActivity` ringing screen to display alarm title (large), optional notes (medium-small), and time (medium) inside a realistic tilted yellow sticky note (`sticky_note_bg.jpg`) above Stop/Snooze buttons (`AlarmActivity.kt`, `res/drawable-nodpi/sticky_note_bg.jpg`).
 - **2026-12-13 (local):** Added `PROJECT_CONTEXT.md` project memory and `GEMINI.md` rule enforcing read-first & auto-update (`PROJECT_CONTEXT.md`, `GEMINI.md`, parent `../GEMINI.md`).

@@ -79,6 +79,7 @@ class U3mAlarmWidgetProvider : AppWidgetProvider() {
                         updateSingleWidget(context, mgr, id)
                     }
                 }
+                U3mAlarmGlassWidgetProvider.updateAllWidgets(context)
             } catch (_: Throwable) {
             }
         }

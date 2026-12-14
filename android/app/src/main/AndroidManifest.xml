@@ -96,6 +96,19 @@
         </receiver>
 
         <receiver
+            android:name=".alarm.U3mAlarmGlassWidgetProvider"
+            android:exported="true"
+            android:label="U3m Alarm Glass">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.galarmenhanced.app.ACTION_OPEN_MASROFY_GLASS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/u3m_alarm_glass_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".alarm.BootCompletedReceiver"
             android:exported="true">
             <intent-filter>
