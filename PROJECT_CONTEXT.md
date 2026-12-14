@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-14 (local):** Battery & notification optimization + card time consistency: replaced 15s `RTC_WAKEUP` polling with 30m inexact `RTC` fallback (`SharedAlarmSyncReceiver.kt`), removed 35ms auto-scroll timer & anchored non-hourly card time to `startAtUtc.toLocal()` (`alarms_tab.dart`), and suppressed duplicate heads-up notification when screen is unlocked (`AlarmRingingService.kt`).
 - **2026-12-14 (local):** Redesigned `AlarmActivity` ringing screen to display alarm title (large), optional notes (medium-small), and time (medium) inside a realistic tilted yellow sticky note (`sticky_note_bg.jpg`) above Stop/Snooze buttons (`AlarmActivity.kt`, `res/drawable-nodpi/sticky_note_bg.jpg`).
 - **2026-12-13 (local):** Added `PROJECT_CONTEXT.md` project memory and `GEMINI.md` rule enforcing read-first & auto-update (`PROJECT_CONTEXT.md`, `GEMINI.md`, parent `../GEMINI.md`).
 - **2026-12-10 (`01ee1eb`, `fb5f001`, `14396ab`, v1.7.3+45):** Newest-first alarm ordering, bilingual weekday chips, standalone About card + `u3mnaiem@gmail.com`, `CUSTOM / تخصيص`, speak title only, expanded voice triggers/date-title stripping (`app_database.dart`, `alarm_editor_screen.dart`, `settings_tab.dart`, `voice_alarm_parser.dart`, `AlarmRingingService.kt`).

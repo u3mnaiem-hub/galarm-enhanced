@@ -31,9 +31,6 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
   String _searchQuery = '';
   Timer? _countdownTimer;
   final ScrollController _filterScrollCtrl = ScrollController();
-  Timer? _filterAutoScrollTimer;
-  Timer? _filterResumeTimer;
-  bool _filterUserInteracting = false;
   bool _fullScreenOk = true;
   bool _overlayOk = true;
   bool _bannerDismissed = false;
@@ -43,33 +40,14 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(_checkDisplayPermissions);
-    _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _countdownTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
-    });
-    // Ultra-smooth continuous Right-to-Left looping auto-scroll (Masrofy-like silky motion)
-    _filterAutoScrollTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
-      if (!mounted || _filterUserInteracting || !_filterScrollCtrl.hasClients) {
-        return;
-      }
-      final maxScroll = _filterScrollCtrl.position.maxScrollExtent;
-      if (maxScroll <= 4) return;
-      final halfLoop = maxScroll / 2;
-      final nextOffset = _filterScrollCtrl.offset + 1.0;
-      if (halfLoop > 10 && nextOffset >= halfLoop) {
-        _filterScrollCtrl.jumpTo(nextOffset - halfLoop);
-      } else if (nextOffset >= maxScroll) {
-        _filterScrollCtrl.jumpTo(0);
-      } else {
-        _filterScrollCtrl.jumpTo(nextOffset);
-      }
     });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
-    _filterAutoScrollTimer?.cancel();
-    _filterResumeTimer?.cancel();
     _filterScrollCtrl.dispose();
     _searchCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -759,35 +737,17 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                 ],
               ),
             ),
-          // Auto-scrolling looping filter bar (Right -> Left, touch to swipe fast / select)
+          // User-scrollable filter bar (no continuous 35ms redraw timer)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            child: Listener(
-              onPointerDown: (_) {
-                _filterUserInteracting = true;
-                _filterResumeTimer?.cancel();
-              },
-              onPointerUp: (_) {
-                _filterResumeTimer?.cancel();
-                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
-                  _filterUserInteracting = false;
-                });
-              },
-              onPointerCancel: (_) {
-                _filterResumeTimer?.cancel();
-                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
-                  _filterUserInteracting = false;
-                });
-              },
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: SingleChildScrollView(
-                  controller: _filterScrollCtrl,
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (int copy = 0; copy < 2; copy++) ...[
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SingleChildScrollView(
+                controller: _filterScrollCtrl,
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
                         _FilterPill(
                           label: context.tr('All', 'الكل'),
                           selected: _filterType == null && _filterTag.isEmpty,
@@ -835,15 +795,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             icon: Icons.label_outline_rounded,
                             selected: _filterTag == tag.$1,
                             color: cs.secondary,
-                            onTap: () => setState(
-                              () => _filterTag = _filterTag == tag.$1 ? '' : tag.$1,
-                            ),
+                          onTap: () => setState(
+                            () => _filterTag = _filterTag == tag.$1 ? '' : tag.$1,
                           ),
-                          const SizedBox(width: 8),
-                        ],
+                        ),
+                        const SizedBox(width: 8),
                       ],
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -941,6 +899,14 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         RecurrenceCalculator.computeNextFireUtc(alarm) ??
                             alarm.startAtUtc;
                     final localTime = nextUtc.toLocal();
+                    final isHourly =
+                        alarm.repeatRule.frequency == RepeatFrequency.hourly ||
+                            (alarm.repeatRule.frequency ==
+                                    RepeatFrequency.custom &&
+                                alarm.repeatRule.customUnit ==
+                                    CustomRepeatUnit.hours);
+                    final displayTime =
+                        isHourly ? localTime : alarm.startAtUtc.toLocal();
                     final fmt = context.df(use24h ? 'HH:mm' : 'hh:mm a');
                     final dayNameFmt = context.df(context.isAr ? 'EEEE' : 'EEE');
                     final compactDateStr =
@@ -1049,7 +1015,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               BorderRadius.circular(9),
                                         ),
                                         child: Text(
-                                          fmt.format(localTime),
+                                          fmt.format(displayTime),
                                           style: TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w800,

@@ -249,7 +249,7 @@ class SharedAlarmSyncReceiver : BroadcastReceiver() {
 
     companion object {
         private const val POLL_REQUEST_CODE = 42099
-        private const val POLL_INTERVAL_MS = 15_000L
+        private const val POLL_INTERVAL_MS = 30 * 60 * 1000L // 30m gentle fallback (FCM handles instant push)
         private val executor = Executors.newSingleThreadExecutor()
 
         /**
@@ -336,7 +336,7 @@ class SharedAlarmSyncReceiver : BroadcastReceiver() {
             val phone = prefs.getString("sync_phone", "") ?: ""
             if (projectId.isBlank() || (uid.isBlank() && phone.isBlank())) return
 
-            // Schedule first poll immediately (2s), then repeat every 15s using exact allow-while-idle
+            // Schedule first sync after 2s, then gentle 30m inexact RTC fallback (no Doze wakeups)
             scheduleNextPoll(context.applicationContext, 2_000L)
         }
 
@@ -357,20 +357,8 @@ class SharedAlarmSyncReceiver : BroadcastReceiver() {
             )
             val triggerAt = System.currentTimeMillis() + delayMs
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-                } else {
-                    am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-                }
-            } catch (_: SecurityException) {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-                    } else {
-                        am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-                    }
-                } catch (_: Throwable) {
-                }
+                // Use non-wakeup inexact RTC so Android batches it with other work and never breaks Doze.
+                am.set(AlarmManager.RTC, triggerAt, pi)
             } catch (_: Throwable) {
             }
         }

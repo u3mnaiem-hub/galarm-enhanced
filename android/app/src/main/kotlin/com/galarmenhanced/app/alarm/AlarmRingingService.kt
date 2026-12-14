@@ -1,6 +1,7 @@
 package com.galarmenhanced.app.alarm
 
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -270,25 +272,51 @@ class AlarmRingingService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun isScreenUnlockedAndInteractive(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val interactive = pm?.isInteractive ?: false
+        val locked = km?.isKeyguardLocked ?: true
+        return interactive && !locked
+    }
+
     private fun startForegroundWithNotification(
         title: String,
         notes: String,
         snoozeMinutes: Int,
         payloadRaw: String
     ) {
-        val channelId = "u3m_alarm_ringing_channel_v2"
+        val unlockedInteractive = isScreenUnlockedAndInteractive()
+        val channelId = if (unlockedInteractive) {
+            "u3m_alarm_ringing_quiet_v1"
+        } else {
+            "u3m_alarm_ringing_channel_v2"
+        }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "U3m Alarm Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Full-screen and heads-up alarm ringing notifications"
-                setSound(null, null)
-                enableVibration(false)
-                setBypassDnd(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            val channel = if (unlockedInteractive) {
+                NotificationChannel(
+                    channelId,
+                    "U3m Alarm Active",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Quiet foreground notification while alarm screen is open"
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+            } else {
+                NotificationChannel(
+                    channelId,
+                    "U3m Alarm Alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Full-screen and heads-up alarm ringing notifications"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setBypassDnd(true)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
             }
             nm.createNotificationChannel(channel)
         }
@@ -332,7 +360,7 @@ class AlarmRingingService : Service() {
 
         val bodyText = if (notes.isNotBlank()) notes else "Alarm is ringing — tap Stop/Done or Snooze"
 
-        val notification = NotificationCompat.Builder(this, channelId)
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(bodyText)
@@ -341,17 +369,22 @@ class AlarmRingingService : Service() {
                     .setBigContentTitle(title)
                     .bigText(bodyText)
             )
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setPriority(if (unlockedInteractive) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(fullScreenPi)
-            .setFullScreenIntent(fullScreenPi, true)
             .addAction(android.R.drawable.ic_media_pause, "Stop / Done", donePi)
             .addAction(android.R.drawable.ic_popup_reminder, "Snooze (${snoozeMinutes}m)", snoozePi)
-            .build()
+
+        if (!unlockedInteractive) {
+            builder
+                .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
+                .setFullScreenIntent(fullScreenPi, true)
+        }
+
+        val notification = builder.build()
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
