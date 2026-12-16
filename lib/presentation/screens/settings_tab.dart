@@ -906,6 +906,8 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final colorTheme = ref.watch(colorThemeProvider);
     final themeStyle = ref.watch(themeStyleProvider);
     final glassEnabled = ref.watch(glassThemeEnabledProvider);
+    final filterAutoScroll = ref.watch(filterAutoScrollEnabledProvider);
+    final glassEditorEnabled = ref.watch(glassEditorEnabledProvider);
     final use24h = ref.watch(use24HourFormatProvider);
     final locale = ref.watch(localeProvider);
     final defaultRingtoneUri = ref.watch(defaultRingtoneUriProvider);
@@ -1191,6 +1193,50 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   ref.read(glassThemeEnabledProvider.notifier).state = v;
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setBool('glass_theme_enabled', v);
+                },
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.auto_awesome_motion_outlined),
+                title: Text(
+                  context.tr(
+                    'Glass Theme in Alarm Editor',
+                    'الثيم الزجاجي في شاشة المنبّه',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Apply Clear 3D Glass cards on Add/Edit Alarm screen',
+                    'تطبيق الكروت الزجاجية في شاشة إضافة وتعديل المنبّه',
+                  ),
+                ),
+                value: glassEditorEnabled,
+                onChanged: (v) async {
+                  ref.read(glassEditorEnabledProvider.notifier).state = v;
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('glass_editor_enabled', v);
+                },
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.swap_horiz_rounded),
+                title: Text(
+                  context.tr(
+                    'Auto-scroll Filter Bar',
+                    'حركة شريط الفلاتر التلقائية',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Slowly scroll top filter pills back and forth',
+                    'تحريك شريط الفلاتر العلوي من اليمين لليسار وبالعكس',
+                  ),
+                ),
+                value: filterAutoScroll,
+                onChanged: (v) async {
+                  ref.read(filterAutoScrollEnabledProvider.notifier).state = v;
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('filter_auto_scroll_enabled', v);
                 },
               ),
               const Divider(height: 1),

@@ -757,14 +757,16 @@ class AppTheme {
         Positioned.fill(
           child: IgnorePointer(
             child: Container(
-              margin: const EdgeInsets.all(3.5),
+              margin: EdgeInsets.all(isDark ? 3.5 : 4.6),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular((radius - 3.5).clamp(4, 24)),
+                borderRadius: BorderRadius.circular(
+                  (radius - (isDark ? 3.5 : 4.6)).clamp(4, 24),
+                ),
                 border: Border.all(
                   color: isDark
                       ? const Color(0xFFD2F0FF).withOpacity(0.72)
                       : Colors.white.withOpacity(0.96),
-                  width: 2.0,
+                  width: isDark ? 2.0 : 2.6,
                 ),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -1324,8 +1326,9 @@ class _ChromeBevelBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    final strokeW = isDark ? 3.5 : 4.6;
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(1.75),
+      rect.deflate(strokeW / 2),
       Radius.circular(radius),
     );
     final grad = LinearGradient(
@@ -1351,7 +1354,7 @@ class _ChromeBevelBorderPainter extends CustomPainter {
     final paint = Paint()
       ..shader = grad.createShader(rect)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5;
+      ..strokeWidth = strokeW;
     canvas.drawRRect(rrect, paint);
   }
 

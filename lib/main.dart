@@ -45,6 +45,9 @@ Future<void> main() async {
   final savedColorTheme = AppTheme.parseTheme(prefs.getString('color_theme'));
   final savedThemeStyle = AppTheme.parseThemeStyle(prefs.getString('theme_style'));
   final savedGlassTheme = prefs.getBool('glass_theme_enabled') ?? false;
+  final savedFilterAutoScroll =
+      prefs.getBool('filter_auto_scroll_enabled') ?? true;
+  final savedGlassEditor = prefs.getBool('glass_editor_enabled') ?? true;
 
   String initialUid = prefs.getString('user_uid') ?? 'local_user';
   String initialName = prefs.getString('user_name') ?? 'Me';
@@ -94,6 +97,9 @@ Future<void> main() async {
         colorThemeProvider.overrideWith((ref) => savedColorTheme),
         themeStyleProvider.overrideWith((ref) => savedThemeStyle),
         glassThemeEnabledProvider.overrideWith((ref) => savedGlassTheme),
+        filterAutoScrollEnabledProvider
+            .overrideWith((ref) => savedFilterAutoScroll),
+        glassEditorEnabledProvider.overrideWith((ref) => savedGlassEditor),
       ],
       child: GAlarmEnhancedApp(
         initialSeenOnboarding: seenOnboarding,

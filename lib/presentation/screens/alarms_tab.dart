@@ -31,6 +31,10 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
   String _searchQuery = '';
   Timer? _countdownTimer;
   final ScrollController _filterScrollCtrl = ScrollController();
+  Timer? _filterAutoScrollTimer;
+  Timer? _filterResumeTimer;
+  bool _filterUserInteracting = false;
+  bool _filterScrollForward = true;
   bool _fullScreenOk = true;
   bool _overlayOk = true;
   bool _bannerDismissed = false;
@@ -43,11 +47,39 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
     _countdownTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+    _filterAutoScrollTimer = Timer.periodic(const Duration(milliseconds: 45), (_) {
+      if (!mounted ||
+          _filterUserInteracting ||
+          !_filterScrollCtrl.hasClients ||
+          !ref.read(filterAutoScrollEnabledProvider)) {
+        return;
+      }
+      final maxScroll = _filterScrollCtrl.position.maxScrollExtent;
+      if (maxScroll <= 4) return;
+      final current = _filterScrollCtrl.offset;
+      if (_filterScrollForward) {
+        if (current + 1.0 >= maxScroll) {
+          _filterScrollForward = false;
+          _filterScrollCtrl.jumpTo(maxScroll);
+        } else {
+          _filterScrollCtrl.jumpTo(current + 1.0);
+        }
+      } else {
+        if (current - 1.0 <= 0) {
+          _filterScrollForward = true;
+          _filterScrollCtrl.jumpTo(0);
+        } else {
+          _filterScrollCtrl.jumpTo(current - 1.0);
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _filterAutoScrollTimer?.cancel();
+    _filterResumeTimer?.cancel();
     _filterScrollCtrl.dispose();
     _searchCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -737,16 +769,33 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                 ],
               ),
             ),
-          // User-scrollable filter bar (no continuous 35ms redraw timer)
+          // Filter bar (optional ping-pong auto-scroll controllable from Settings)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: SingleChildScrollView(
-                controller: _filterScrollCtrl,
-                scrollDirection: Axis.horizontal,
-                child: Row(
+            child: Listener(
+              onPointerDown: (_) {
+                _filterUserInteracting = true;
+                _filterResumeTimer?.cancel();
+              },
+              onPointerUp: (_) {
+                _filterResumeTimer?.cancel();
+                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
+                  _filterUserInteracting = false;
+                });
+              },
+              onPointerCancel: (_) {
+                _filterResumeTimer?.cancel();
+                _filterResumeTimer = Timer(const Duration(milliseconds: 2200), () {
+                  _filterUserInteracting = false;
+                });
+              },
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: SingleChildScrollView(
+                  controller: _filterScrollCtrl,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                   children: [
                         _FilterPill(
                           label: context.tr('All', 'الكل'),
@@ -805,6 +854,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                 ),
               ),
             ),
+          ),
           ),
           Expanded(
             child: alarmsAsync.when(
@@ -1029,13 +1079,23 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               fontSize: dynamicTitleSize,
                                               height: 1.25,
                                               fontWeight: FontWeight.w700,
-                                              color: isGlass
-                                                  ? (isDark
-                                                      ? Colors.black
-                                                      : const Color(0xFF111827))
-                                                  : (alarm.isEnabled
-                                                      ? cs.onSurface
-                                                      : cs.onSurfaceVariant),
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : (isGlass
+                                                      ? const Color(0xFF111827)
+                                                      : (alarm.isEnabled
+                                                          ? cs.onSurface
+                                                          : cs.onSurfaceVariant)),
+                                              shadows: isDark
+                                                  ? [
+                                                      Shadow(
+                                                        color: Colors.black
+                                                            .withOpacity(0.85),
+                                                        offset: const Offset(0, 1.5),
+                                                        blurRadius: 4,
+                                                      ),
+                                                    ]
+                                                  : null,
                                             ),
                                           ),
                                         ),
@@ -1103,7 +1163,12 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                           scale: 0.72,
                                           child: Switch(
                                             value: alarm.isEnabled,
-                                            activeColor: accent,
+                                            activeColor: Colors.white,
+                                            activeTrackColor:
+                                                const Color(0xFF16A34A),
+                                            inactiveThumbColor: Colors.white,
+                                            inactiveTrackColor:
+                                                const Color(0xFF94A3B8),
                                             onChanged: (val) async {
                                               if (!val &&
                                                   alarm.repeatRule.isRecurring) {

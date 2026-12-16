@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-17 (local):** Increased Day glass border +30% (`4.6px`/`2.6px`), green/grey card `Switch`, white shadowed Night card title, ping-pong filter auto-scroll + Settings toggle (`filterAutoScrollEnabledProvider`), and centered 5x-blinking title + toggleable glass cards in `AlarmEditorScreen` (`glassEditorEnabledProvider`).
 - **2026-12-17 (local):** Doubled Clear Glossy 3D Glass effect (`3.5px` chrome bevel, `2.0px` inner crystal edge, stronger specular reflections & drop shadows) and set dark-mode glass card text to black (`app_theme.dart`, `alarms_tab.dart`).
 - **2026-12-17 (local):** Switched `U3mAlarmGlassCard` to Clear Glossy 3D Glass (removed `BackdropFilter` for 60fps, added `RepaintBoundary`, `20.0` radius, `2.0px` outer metallic bevel + `1.0px` inner crystal edge + specular highlight + exact Light/Dark JSON tokens) (`app_theme.dart`, `alarms_tab.dart`, `home_shell.dart`).
 - **2026-12-17 (local):** Added `_ChromeBevelBorderPainter` (`2.6px` 3D brushed-chrome gradient border) and richer Day mode pearl-blue/gold ambient backdrop so Day Crystal Glass matches Night mode (`app_theme.dart`, `alarms_tab.dart`).

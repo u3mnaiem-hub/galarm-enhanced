@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../../l10n/tr.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -69,6 +70,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
 
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _isPreviewing = false;
+  int _titleBlinkTicks = 0;
+  Timer? _titleBlinkTimer;
 
   @override
   void initState() {
@@ -115,10 +118,23 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     if (_alarmType == AlarmType.buddy && _participants.isNotEmpty) {
       _selectedBuddyId = _participants.first.uid;
     }
+
+    _titleBlinkTimer = Timer.periodic(const Duration(milliseconds: 260), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_titleBlinkTicks >= 10) {
+        t.cancel();
+        return;
+      }
+      setState(() => _titleBlinkTicks++);
+    });
   }
 
   @override
   void dispose() {
+    _titleBlinkTimer?.cancel();
     _titleCtrl.dispose();
     _notesCtrl.dispose();
     _checklistInputCtrl.dispose();
@@ -891,13 +907,63 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
           top: false,
           child: Form(
           key: _formKey,
-          child: ListView(
+          child: Builder(
+            builder: (context) {
+              final useEditorGlass = AppTheme.isGlassOf(context) &&
+                  ref.watch(glassEditorEnabledProvider);
+              Widget editorCard({
+                required Widget child,
+                EdgeInsetsGeometry margin = EdgeInsets.zero,
+              }) {
+                if (!useEditorGlass) {
+                  return Card(margin: margin, child: child);
+                }
+                return RepaintBoundary(
+                  child: Container(
+                    margin: margin,
+                    decoration: AppTheme.glassCardDecorationOf(
+                      context,
+                      radius: 20.0,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20.0),
+                      child: AppTheme.glassCardInnerOverlay(
+                        context,
+                        radius: 20.0,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              final isBlinking = _titleBlinkTicks > 0 && _titleBlinkTicks < 10;
+              final titleVisible = _titleBlinkTicks % 2 == 0;
+
+              return ListView(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 28 + bottomInset),
             children: [
               TextFormField(
                 controller: _titleCtrl,
+                textAlign: TextAlign.center,
                 decoration: InputDecoration(
-                  labelText: context.tr('Alarm Title', 'عنوان المنبه'),
+                  floatingLabelAlignment: FloatingLabelAlignment.center,
+                  label: Center(
+                    child: AnimatedOpacity(
+                      opacity: titleVisible ? 1.0 : 0.15,
+                      duration: const Duration(milliseconds: 140),
+                      child: Text(
+                        context.tr('Alarm Title', 'عنوان المنبه'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: isBlinking
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                  hintText: context.tr('Alarm Title', 'عنوان المنبه'),
                   border: const OutlineInputBorder(),
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty)
@@ -987,7 +1053,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
               ),
               if (_alarmType == AlarmType.buddy) ...[
                 const SizedBox(height: 12),
-                Card(
+                editorCard(
                   margin: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -1061,7 +1127,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
               ],
               if (_alarmType == AlarmType.group) ...[
                 const SizedBox(height: 12),
-                Card(
+                editorCard(
                   margin: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -1380,7 +1446,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
               ),
               if (_repeatFreq == RepeatFrequency.custom) ...[
                 const SizedBox(height: 8),
-                Card(
+                editorCard(
+                  margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: const Icon(
                       Icons.check_box,
@@ -1590,7 +1657,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                   onChanged: (v) => setState(() => _volume = v),
                 ),
               ),
-              Card(
+              editorCard(
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 child: Padding(
                   padding: const EdgeInsets.all(10),
@@ -1686,7 +1753,7 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
               ),
               const SizedBox(height: 14),
               // Category Tag, Pre-Alarm Reminder & Wake-up Challenge
-              Card(
+              editorCard(
                 margin: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -1867,6 +1934,8 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                 ),
               ),
             ],
+          );
+          },
           ),
         ),
       ),

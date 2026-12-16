@@ -65,6 +65,8 @@ final colorThemeProvider =
 final themeStyleProvider =
     StateProvider<AppThemeStyle>((ref) => AppThemeStyle.solid);
 final glassThemeEnabledProvider = StateProvider<bool>((ref) => false);
+final filterAutoScrollEnabledProvider = StateProvider<bool>((ref) => true);
+final glassEditorEnabledProvider = StateProvider<bool>((ref) => true);
 final localeProvider = StateProvider<Locale?>((ref) => null);
 final use24HourFormatProvider = StateProvider<bool>((ref) => false);
 final defaultRingtoneUriProvider = StateProvider<String>((ref) => 'default');
