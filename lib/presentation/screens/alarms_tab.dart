@@ -968,12 +968,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               gradient: LinearGradient(
                                                 colors: isDark
                                                     ? [
-                                                        const Color(0xFF385678).withOpacity(0.62),
-                                                        const Color(0xFF101E2E).withOpacity(0.75),
+                                                        const Color(0xFF385678).withOpacity(0.68),
+                                                        const Color(0xFF101E2E).withOpacity(0.80),
                                                       ]
                                                     : [
+                                                        Colors.white.withOpacity(0.96),
+                                                        const Color(0xFFCBD5E1).withOpacity(0.75),
                                                         Colors.white.withOpacity(0.92),
-                                                        const Color(0xFFE2E8F0).withOpacity(0.68),
                                                       ],
                                                 begin: Alignment.topCenter,
                                                 end: Alignment.bottomCenter,
@@ -981,10 +982,19 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               borderRadius: BorderRadius.circular(10),
                                               border: Border.all(
                                                 color: isDark
-                                                    ? const Color(0xFFE0F2FE).withOpacity(0.72)
-                                                    : Colors.white.withOpacity(0.95),
-                                                width: 1.3,
+                                                    ? const Color(0xFFE0F2FE).withOpacity(0.78)
+                                                    : const Color(0xFF64748B).withOpacity(0.55),
+                                                width: 1.5,
                                               ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black.withOpacity(
+                                                    isDark ? 0.35 : 0.14,
+                                                  ),
+                                                  blurRadius: 6,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ],
                                             )
                                           : BoxDecoration(
                                               gradient: alarm.isEnabled
@@ -1566,9 +1576,9 @@ class _FilterPill extends StatelessWidget {
                     ? const Color(0xFF7DD3FC)
                     : Colors.white.withOpacity(0.92))
                 : (isDark
-                    ? const Color(0xFFBAE6FD).withOpacity(0.48)
-                    : Colors.white.withOpacity(0.92)),
-            width: selected ? 1.6 : 1.3,
+                    ? const Color(0xFFBAE6FD).withOpacity(0.52)
+                    : const Color(0xFF64748B).withOpacity(0.50)),
+            width: selected ? 1.7 : 1.4,
           ),
           boxShadow: [
             if (selected && isDark)

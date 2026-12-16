@@ -695,26 +695,20 @@ class AppTheme {
                 const Color(0xFF183654).withOpacity(0.48),
               ]
             : [
-                Colors.white.withOpacity(0.54),
-                const Color(0xFFF4F9FF).withOpacity(0.22),
-                Colors.white.withOpacity(0.44),
+                Colors.white.withOpacity(0.68),
+                const Color(0xFFEBF3FC).withOpacity(0.26),
+                const Color(0xFFCDDCED).withOpacity(0.44),
               ],
         stops: const [0.0, 0.48, 1.0],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: isDark
-            ? const Color(0xFFBAE6FD).withOpacity(0.75)
-            : Colors.white.withOpacity(0.95),
-        width: 1.8,
-      ),
       boxShadow: [
         BoxShadow(
           color: isDark
               ? Colors.black.withOpacity(0.72)
-              : const Color(0xFF1E3A5F).withOpacity(0.18),
-          blurRadius: 22,
-          offset: const Offset(0, 8),
+              : const Color(0xFF0F172A).withOpacity(0.26),
+          blurRadius: 24,
+          offset: const Offset(0, 9),
         ),
         if (isDark)
           BoxShadow(
@@ -726,7 +720,7 @@ class AppTheme {
     );
   }
 
-  /// Renders the inner 3D crystal bevel + diagonal glass reflection sheen.
+  /// Renders the 3D brushed-chrome gradient rim + inner crystal bevel + diagonal reflection.
   static Widget glassCardInnerOverlay(
     BuildContext context, {
     required Widget child,
@@ -739,33 +733,43 @@ class AppTheme {
         child,
         Positioned.fill(
           child: IgnorePointer(
+            child: CustomPaint(
+              painter: _ChromeBevelBorderPainter(
+                radius: radius,
+                isDark: isDark,
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
             child: Container(
-              margin: const EdgeInsets.all(2.5),
+              margin: const EdgeInsets.all(3.0),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular((radius - 2.5).clamp(4, 24)),
+                borderRadius: BorderRadius.circular((radius - 3.0).clamp(4, 24)),
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFFBAE6FD).withOpacity(0.28)
-                      : Colors.white.withOpacity(0.75),
-                  width: 1.0,
+                      ? const Color(0xFFBAE6FD).withOpacity(0.30)
+                      : Colors.white.withOpacity(0.92),
+                  width: 1.1,
                 ),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: isDark
                       ? [
-                          const Color(0xFFE0F2FE).withOpacity(0.20),
+                          const Color(0xFFE0F2FE).withOpacity(0.22),
                           const Color(0xFFBAE6FD).withOpacity(0.05),
                           Colors.transparent,
                           const Color(0xFFBAE6FD).withOpacity(0.08),
                         ]
                       : [
-                          Colors.white.withOpacity(0.62),
-                          Colors.white.withOpacity(0.14),
+                          Colors.white.withOpacity(0.76),
+                          Colors.white.withOpacity(0.22),
                           Colors.transparent,
-                          Colors.white.withOpacity(0.20),
+                          Colors.white.withOpacity(0.28),
                         ],
-                  stops: const [0.0, 0.28, 0.50, 1.0],
+                  stops: const [0.0, 0.25, 0.45, 1.0],
                 ),
               ),
             ),
@@ -823,7 +827,7 @@ class AppTheme {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFF93C5FD).withOpacity(0.85),
+                              const Color(0xFF76A8E0).withOpacity(0.78),
                               Colors.transparent,
                             ],
                     ),
@@ -847,7 +851,7 @@ class AppTheme {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFFCD34D).withOpacity(0.55),
+                              const Color(0xFFF2B45C).withOpacity(0.72),
                               Colors.transparent,
                             ],
                     ),
@@ -871,7 +875,7 @@ class AppTheme {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFBAE6FD).withOpacity(0.82),
+                              const Color(0xFF8CB8E4).withOpacity(0.75),
                               Colors.transparent,
                             ],
                     ),
@@ -1069,8 +1073,8 @@ class AppTheme {
         end: Alignment.bottomRight,
       ),
       scaffoldGradient: const LinearGradient(
-        colors: [Color(0xFFD8E5F2), Color(0xFFEEF3F7), Color(0xFFF6EFE0), Color(0xFFDCE6F0)],
-        stops: [0.0, 0.38, 0.72, 1.0],
+        colors: [Color(0xFFB5CBE0), Color(0xFFD4E0EC), Color(0xFFEADCC3), Color(0xFFBED0E2)],
+        stops: [0.0, 0.38, 0.74, 1.0],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -1382,5 +1386,54 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
+  }
+}
+
+class _ChromeBevelBorderPainter extends CustomPainter {
+  final double radius;
+  final bool isDark;
+
+  const _ChromeBevelBorderPainter({
+    required this.radius,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(1.3),
+      Radius.circular(radius),
+    );
+    final grad = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: isDark
+          ? const [
+              Color(0xFFE0F2FE),
+              Color(0xFF38BDF8),
+              Color(0xFFBAE6FD),
+              Color(0xFF0369A1),
+              Color(0xFFE0F2FE),
+            ]
+          : const [
+              Color(0xFFFFFFFF),
+              Color(0xFF94A3B8),
+              Color(0xFFFFFFFF),
+              Color(0xFF64748B),
+              Color(0xFFFFFFFF),
+            ],
+      stops: const [0.0, 0.24, 0.48, 0.74, 1.0],
+    );
+    final paint = Paint()
+      ..shader = grad.createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6;
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChromeBevelBorderPainter oldDelegate) {
+    return oldDelegate.radius != radius || oldDelegate.isDark != isDark;
   }
 }

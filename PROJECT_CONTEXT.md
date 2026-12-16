@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-17 (local):** Added `_ChromeBevelBorderPainter` (`2.6px` 3D brushed-chrome gradient border) and richer Day mode pearl-blue/gold ambient backdrop so Day Crystal Glass matches Night mode (`app_theme.dart`, `alarms_tab.dart`).
 - **2026-12-17 (local):** Intensified Crystal Glass UI (`glassCardInnerOverlay` double bevel + diagonal sheen, vivid ambient light orbs, `sigma 18/22` blur, 3D glass `_FilterPill` & glossy ruby mic FAB) (`app_theme.dart`, `alarms_tab.dart`, `home_shell.dart`).
 - **2026-12-16 (local):** Added Crystal Glass theme toggle (`glassThemeEnabledProvider`, Frosted Pearl Day & Smoked Midnight Glass Night) with `BackdropFilter` blur, ambient light orbs, and Settings toggle (`app_theme.dart`, `app_providers.dart`, `main.dart`, `alarms_tab.dart`, `home_shell.dart`, `settings_tab.dart`).
 - **2026-12-14 (local):** Split `U3m Alarm Glass` widget into semi-transparent smoked interior (`widget_glass_fill.png`, controlled 0–100% by Settings `widget_opacity` slider) + crisp 3D crystal rim (`widget_glass_bg.png`) in `widget_u3m_alarm_glass.xml` and `U3mAlarmGlassWidgetProvider.kt`.
