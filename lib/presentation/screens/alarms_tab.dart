@@ -1004,13 +1004,17 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                           style: TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w800,
-                                            color: isMissed
-                                                ? const Color(0xFFDC2626)
-                                                : (alarm.isEnabled
-                                                    ? (isDark
-                                                        ? Colors.white
-                                                        : accent)
-                                                    : cs.outline),
+                                            color: isGlass
+                                                ? (isDark
+                                                    ? Colors.black
+                                                    : const Color(0xFF111827))
+                                                : (isMissed
+                                                    ? const Color(0xFFDC2626)
+                                                    : (alarm.isEnabled
+                                                        ? (isDark
+                                                            ? Colors.white
+                                                            : accent)
+                                                        : cs.outline)),
                                           ),
                                         ),
                                       ),
@@ -1025,9 +1029,13 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                               fontSize: dynamicTitleSize,
                                               height: 1.25,
                                               fontWeight: FontWeight.w700,
-                                              color: alarm.isEnabled
-                                                  ? cs.onSurface
-                                                  : cs.onSurfaceVariant,
+                                              color: isGlass
+                                                  ? (isDark
+                                                      ? Colors.black
+                                                      : const Color(0xFF111827))
+                                                  : (alarm.isEnabled
+                                                      ? cs.onSurface
+                                                      : cs.onSurfaceVariant),
                                             ),
                                           ),
                                         ),
@@ -1044,7 +1052,11 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: cs.onSurfaceVariant,
+                                          color: isGlass
+                                              ? (isDark
+                                                  ? Colors.black87
+                                                  : const Color(0xFF374151))
+                                              : cs.onSurfaceVariant,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -1056,7 +1068,11 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   height: 1.25,
-                                                  color: cs.onSurfaceVariant,
+                                                  color: isGlass
+                                                      ? (isDark
+                                                          ? Colors.black87
+                                                          : const Color(0xFF374151))
+                                                      : cs.onSurfaceVariant,
                                                 ),
                                               )
                                             : const SizedBox.shrink(),
