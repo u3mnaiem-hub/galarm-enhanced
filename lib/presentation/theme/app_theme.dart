@@ -680,7 +680,7 @@ class AppTheme {
 
   static BoxDecoration? glassCardDecorationOf(
     BuildContext context, {
-    double radius = 15,
+    double radius = 20.0,
   }) {
     if (!isGlassOf(context)) return null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -690,41 +690,54 @@ class AppTheme {
         end: Alignment.bottomRight,
         colors: isDark
             ? [
-                const Color(0xFF224264).withOpacity(0.46),
-                const Color(0xFF0A1624).withOpacity(0.28),
-                const Color(0xFF183654).withOpacity(0.48),
+                Colors.white.withOpacity(0.12),
+                const Color(0xFF142A3C).withOpacity(0.45),
+                Colors.white.withOpacity(0.06),
               ]
             : [
-                Colors.white.withOpacity(0.68),
-                const Color(0xFFEBF3FC).withOpacity(0.26),
-                const Color(0xFFCDDCED).withOpacity(0.44),
+                Colors.white.withOpacity(0.72),
+                Colors.white.withOpacity(0.42),
+                const Color(0xFFEBF5FF).withOpacity(0.55),
               ],
-        stops: const [0.0, 0.48, 1.0],
       ),
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: [
-        BoxShadow(
-          color: isDark
-              ? Colors.black.withOpacity(0.72)
-              : const Color(0xFF0F172A).withOpacity(0.26),
-          blurRadius: 24,
-          offset: const Offset(0, 9),
-        ),
-        if (isDark)
-          BoxShadow(
-            color: const Color(0xFF38BDF8).withOpacity(0.20),
-            blurRadius: 16,
-            spreadRadius: 1,
-          ),
-      ],
+      boxShadow: isDark
+          ? [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.55),
+                offset: const Offset(0, 10),
+                blurRadius: 22,
+                spreadRadius: -2,
+              ),
+              BoxShadow(
+                color: const Color(0xFF78D2FF).withOpacity(0.18),
+                offset: Offset.zero,
+                blurRadius: 10,
+                spreadRadius: 0,
+              ),
+            ]
+          : [
+              BoxShadow(
+                color: const Color(0xFF1F3854).withOpacity(0.18),
+                offset: const Offset(0, 8),
+                blurRadius: 18,
+                spreadRadius: -2,
+              ),
+              BoxShadow(
+                color: Colors.white.withOpacity(0.80),
+                offset: const Offset(0, -2),
+                blurRadius: 6,
+                spreadRadius: 0,
+              ),
+            ],
     );
   }
 
-  /// Renders the 3D brushed-chrome gradient rim + inner crystal bevel + diagonal reflection.
+  /// Renders the Clear Glossy 3D outer bevel rim + inner crystal edge + specular highlight.
   static Widget glassCardInnerOverlay(
     BuildContext context, {
     required Widget child,
-    double radius = 15,
+    double radius = 20.0,
   }) {
     if (!isGlassOf(context)) return child;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -744,32 +757,28 @@ class AppTheme {
         Positioned.fill(
           child: IgnorePointer(
             child: Container(
-              margin: const EdgeInsets.all(3.0),
+              margin: const EdgeInsets.all(2.0),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular((radius - 3.0).clamp(4, 24)),
+                borderRadius: BorderRadius.circular((radius - 2.0).clamp(4, 24)),
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFFBAE6FD).withOpacity(0.30)
-                      : Colors.white.withOpacity(0.92),
-                  width: 1.1,
+                      ? const Color(0xFFD2F0FF).withOpacity(0.45)
+                      : Colors.white.withOpacity(0.90),
+                  width: 1.0,
                 ),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: isDark
                       ? [
-                          const Color(0xFFE0F2FE).withOpacity(0.22),
-                          const Color(0xFFBAE6FD).withOpacity(0.05),
-                          Colors.transparent,
-                          const Color(0xFFBAE6FD).withOpacity(0.08),
+                          const Color(0xFFDCF5FF).withOpacity(0.35),
+                          Colors.white.withOpacity(0.0),
                         ]
                       : [
-                          Colors.white.withOpacity(0.76),
-                          Colors.white.withOpacity(0.22),
-                          Colors.transparent,
-                          Colors.white.withOpacity(0.28),
+                          Colors.white.withOpacity(0.85),
+                          Colors.white.withOpacity(0.0),
                         ],
-                  stops: const [0.0, 0.25, 0.45, 1.0],
+                  stops: isDark ? const [0.0, 0.40] : const [0.0, 0.45],
                 ),
               ),
             ),
@@ -802,92 +811,6 @@ class AppTheme {
     final ext = Theme.of(context).extension<U3mGradientTheme>();
     final grad = ext?.scaffoldGradient;
     if (grad == null) return child;
-    if (ext?.isGlass == true) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      return Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(gradient: grad),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(
-              top: -30,
-              left: -50,
-              child: IgnorePointer(
-                child: Container(
-                  width: 300,
-                  height: 300,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: isDark
-                          ? [
-                              const Color(0xFF38BDF8).withOpacity(0.32),
-                              Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF76A8E0).withOpacity(0.78),
-                              Colors.transparent,
-                            ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 180,
-              right: -70,
-              child: IgnorePointer(
-                child: Container(
-                  width: 320,
-                  height: 320,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: isDark
-                          ? [
-                              const Color(0xFF0EA5E9).withOpacity(0.28),
-                              Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFFF2B45C).withOpacity(0.72),
-                              Colors.transparent,
-                            ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 60,
-              left: -40,
-              child: IgnorePointer(
-                child: Container(
-                  width: 280,
-                  height: 280,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: isDark
-                          ? [
-                              const Color(0xFF1D4ED8).withOpacity(0.30),
-                              Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF8CB8E4).withOpacity(0.75),
-                              Colors.transparent,
-                            ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            child,
-          ],
-        ),
-      );
-    }
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -1028,8 +951,7 @@ class AppTheme {
           end: Alignment.bottomRight,
         ),
         scaffoldGradient: const LinearGradient(
-          colors: [Color(0xFF060D16), Color(0xFF0D1B2A), Color(0xFF07111C)],
-          stops: [0.0, 0.5, 1.0],
+          colors: [Color(0xFF09131C), Color(0xFF112233), Color(0xFF070E15)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -1073,8 +995,7 @@ class AppTheme {
         end: Alignment.bottomRight,
       ),
       scaffoldGradient: const LinearGradient(
-        colors: [Color(0xFFB5CBE0), Color(0xFFD4E0EC), Color(0xFFEADCC3), Color(0xFFBED0E2)],
-        stops: [0.0, 0.38, 0.74, 1.0],
+        colors: [Color(0xFFE3EDF7), Color(0xFFEEF3F8), Color(0xFFD7E4F2)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -1402,7 +1323,7 @@ class _ChromeBevelBorderPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(1.3),
+      rect.deflate(1.0),
       Radius.circular(radius),
     );
     final grad = LinearGradient(
@@ -1410,25 +1331,25 @@ class _ChromeBevelBorderPainter extends CustomPainter {
       end: Alignment.bottomRight,
       colors: isDark
           ? const [
-              Color(0xFFE0F2FE),
-              Color(0xFF38BDF8),
-              Color(0xFFBAE6FD),
-              Color(0xFF0369A1),
-              Color(0xFFE0F2FE),
+              Color(0xFFB8D8EE),
+              Color(0xFF3D627E),
+              Color(0xFFE1F4FF),
+              Color(0xFF28445A),
+              Color(0xFF90C2E7),
             ]
           : const [
               Color(0xFFFFFFFF),
-              Color(0xFF94A3B8),
-              Color(0xFFFFFFFF),
-              Color(0xFF64748B),
+              Color(0xFFA8BACB),
+              Color(0xFFDCE6F0),
+              Color(0xFF8CA0B5),
               Color(0xFFFFFFFF),
             ],
-      stops: const [0.0, 0.24, 0.48, 0.74, 1.0],
+      stops: const [0.0, 0.25, 0.50, 0.75, 1.0],
     );
     final paint = Paint()
       ..shader = grad.createShader(rect)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6;
+      ..strokeWidth = 2.0;
     canvas.drawRRect(rrect, paint);
   }
 

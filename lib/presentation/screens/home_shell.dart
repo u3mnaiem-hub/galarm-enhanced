@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:drift/drift.dart' hide Column;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -509,31 +508,24 @@ class _HomeShellState extends ConsumerState<HomeShell>
             )
           : null,
       bottomNavigationBar: navGrad != null
-          ? ClipRect(
-              child: BackdropFilter(
-                filter: isGlass
-                    ? ImageFilter.blur(sigmaX: 22, sigmaY: 22)
-                    : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: navGrad,
-                    border: Border(
-                      top: BorderSide(
-                        color: isGlass
-                            ? (isDark
-                                ? const Color(0xFFBAE6FD).withOpacity(0.45)
-                                : Colors.white.withOpacity(0.95))
-                            : Theme.of(context)
-                                .colorScheme
-                                .outlineVariant
-                                .withOpacity(0.35),
-                        width: isGlass ? 1.4 : 0.8,
-                      ),
-                    ),
+          ? Container(
+              decoration: BoxDecoration(
+                gradient: navGrad,
+                border: Border(
+                  top: BorderSide(
+                    color: isGlass
+                        ? (isDark
+                            ? const Color(0xFFBAE6FD).withOpacity(0.45)
+                            : Colors.white.withOpacity(0.95))
+                        : Theme.of(context)
+                            .colorScheme
+                            .outlineVariant
+                            .withOpacity(0.35),
+                    width: isGlass ? 1.4 : 0.8,
                   ),
-                  child: navBar,
                 ),
               ),
+              child: navBar,
             )
           : navBar,
     );

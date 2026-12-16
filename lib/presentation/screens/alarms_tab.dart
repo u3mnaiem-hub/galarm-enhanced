@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -923,21 +922,21 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     final isGlass = AppTheme.isGlassOf(context);
                     final glassDeco = AppTheme.glassCardDecorationOf(
                       context,
-                      radius: 15,
+                      radius: 20.0,
                     );
 
                     final cardContent = Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(20.0),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(20.0),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => AlarmEditorScreen(existing: alarm),
                           ),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(19.0),
                           child: Container(
                             decoration: BoxDecoration(
                               border: isGlass
@@ -949,7 +948,12 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                     ),
                             ),
-                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                            padding: isGlass
+                                ? const EdgeInsets.symmetric(
+                                    horizontal: 16.0,
+                                    vertical: 14.0,
+                                  )
+                                : const EdgeInsets.fromLTRB(10, 8, 10, 8),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
@@ -965,36 +969,16 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                                       ),
                                       decoration: isGlass
                                           ? BoxDecoration(
-                                              gradient: LinearGradient(
-                                                colors: isDark
-                                                    ? [
-                                                        const Color(0xFF385678).withOpacity(0.68),
-                                                        const Color(0xFF101E2E).withOpacity(0.80),
-                                                      ]
-                                                    : [
-                                                        Colors.white.withOpacity(0.96),
-                                                        const Color(0xFFCBD5E1).withOpacity(0.75),
-                                                        Colors.white.withOpacity(0.92),
-                                                      ],
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                              ),
+                                              color: isDark
+                                                  ? Colors.white.withOpacity(0.08)
+                                                  : const Color(0xFFE2ECF7).withOpacity(0.65),
                                               borderRadius: BorderRadius.circular(10),
                                               border: Border.all(
                                                 color: isDark
-                                                    ? const Color(0xFFE0F2FE).withOpacity(0.78)
-                                                    : const Color(0xFF64748B).withOpacity(0.55),
-                                                width: 1.5,
+                                                    ? const Color(0xFFBAE6FD).withOpacity(0.45)
+                                                    : const Color(0xFF94A3B8).withOpacity(0.55),
+                                                width: 1.2,
                                               ),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black.withOpacity(
-                                                    isDark ? 0.35 : 0.14,
-                                                  ),
-                                                  blurRadius: 6,
-                                                  offset: const Offset(0, 2),
-                                                ),
-                                              ],
                                             )
                                           : BoxDecoration(
                                               gradient: alarm.isEnabled
@@ -1408,11 +1392,12 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         ),
                       );
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 9),
-                      decoration: (isGlass && glassDeco != null)
-                          ? glassDeco
-                          : BoxDecoration(
+                    return RepaintBoundary(
+                      child: Container(
+                        margin: EdgeInsets.only(bottom: isGlass ? 12.0 : 9.0),
+                        decoration: (isGlass && glassDeco != null)
+                            ? glassDeco
+                            : BoxDecoration(
                               color: (alarm.isEnabled && cardGrad != null)
                                   ? null
                                   : (isDark
@@ -1451,17 +1436,15 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             ),
                       child: (isGlass && glassDeco != null)
                           ? ClipRRect(
-                              borderRadius: BorderRadius.circular(15),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                                child: AppTheme.glassCardInnerOverlay(
-                                  context,
-                                  radius: 15,
-                                  child: cardContent,
-                                ),
+                              borderRadius: BorderRadius.circular(20.0),
+                              child: AppTheme.glassCardInnerOverlay(
+                                context,
+                                radius: 20.0,
+                                child: cardContent,
                               ),
                             )
                           : cardContent,
+                      ),
                     );
                   },
                 );
