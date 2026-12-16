@@ -905,6 +905,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final themeMode = ref.watch(themeModeProvider);
     final colorTheme = ref.watch(colorThemeProvider);
     final themeStyle = ref.watch(themeStyleProvider);
+    final glassEnabled = ref.watch(glassThemeEnabledProvider);
     final use24h = ref.watch(use24HourFormatProvider);
     final locale = ref.watch(localeProvider);
     final defaultRingtoneUri = ref.watch(defaultRingtoneUriProvider);
@@ -1169,6 +1170,28 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     }
                   },
                 ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.auto_awesome_outlined),
+                title: Text(
+                  context.tr(
+                    'Crystal Glass Theme',
+                    'الثيم الزجاجي الكريستالي',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Frosted Pearl in Day mode • Smoked Midnight Glass in Night mode',
+                    'لؤلؤي زجاجي في الوضع النهاري • زجاجي مدخن في الوضع الليلي',
+                  ),
+                ),
+                value: glassEnabled,
+                onChanged: (v) async {
+                  ref.read(glassThemeEnabledProvider.notifier).state = v;
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('glass_theme_enabled', v);
+                },
               ),
               const Divider(height: 1),
               ListTile(

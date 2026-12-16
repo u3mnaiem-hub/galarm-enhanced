@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:drift/drift.dart' hide Column;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -361,6 +362,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final unreadCount = notifs.where((n) => !n.isRead).length;
     final navGrad = AppTheme.navBarGradientOf(context);
     final accentGrad = AppTheme.accentGradientOf(context);
+    final isGlass = AppTheme.isGlassOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final Widget navBar = NavigationBar(
       selectedIndex: _index,
@@ -410,6 +413,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
             decoration: BoxDecoration(
               gradient: accentGrad,
               borderRadius: BorderRadius.circular(16),
+              border: isGlass
+                  ? Border.all(
+                      color: Colors.white.withOpacity(0.80),
+                      width: 1.5,
+                    )
+                  : null,
               boxShadow: [
                 BoxShadow(
                   color: Theme.of(context).colorScheme.primary.withOpacity(0.36),
@@ -477,20 +486,31 @@ class _HomeShellState extends ConsumerState<HomeShell>
             )
           : null,
       bottomNavigationBar: navGrad != null
-          ? Container(
-              decoration: BoxDecoration(
-                gradient: navGrad,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outlineVariant
-                        .withOpacity(0.35),
-                    width: 0.8,
+          ? ClipRect(
+              child: BackdropFilter(
+                filter: isGlass
+                    ? ImageFilter.blur(sigmaX: 16, sigmaY: 16)
+                    : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: navGrad,
+                    border: Border(
+                      top: BorderSide(
+                        color: isGlass
+                            ? (isDark
+                                ? const Color(0xFFBAE6FD).withOpacity(0.45)
+                                : Colors.white.withOpacity(0.95))
+                            : Theme.of(context)
+                                .colorScheme
+                                .outlineVariant
+                                .withOpacity(0.35),
+                        width: isGlass ? 1.4 : 0.8,
+                      ),
+                    ),
                   ),
+                  child: navBar,
                 ),
               ),
-              child: navBar,
             )
           : navBar,
     );

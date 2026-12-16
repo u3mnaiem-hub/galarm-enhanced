@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -919,101 +920,91 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         ? 14.0
                         : (titleLen <= 34 ? 12.6 : 11.4);
                     final cardGrad = AppTheme.cardGradientOf(context);
+                    final isGlass = AppTheme.isGlassOf(context);
+                    final glassDeco = AppTheme.glassCardDecorationOf(
+                      context,
+                      radius: 15,
+                    );
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: (alarm.isEnabled && cardGrad != null)
-                            ? null
-                            : (isDark
-                                ? (alarm.isEnabled
-                                    ? const Color(0xFF16223A)
-                                    : const Color(0xFF11192B))
-                                : (alarm.isEnabled
-                                    ? Colors.white
-                                    : const Color(0xFFF8FAFC))),
-                        gradient: alarm.isEnabled ? cardGrad : null,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: alarm.isEnabled
-                              ? accent.withOpacity(isDark ? 0.45 : 0.30)
-                              : cs.outlineVariant.withOpacity(0.55),
-                          width: 1.1,
+                    final cardContent = Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AlarmEditorScreen(existing: alarm),
+                          ),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isDark
-                                ? Colors.black.withOpacity(0.75)
-                                : const Color(0xFF0F172A).withOpacity(0.24),
-                            blurRadius: 12,
-                            spreadRadius: 1,
-                            offset: const Offset(0, 5),
-                          ),
-                          BoxShadow(
-                            color: isDark
-                                ? Colors.black.withOpacity(0.50)
-                                : accent.withOpacity(0.14),
-                            blurRadius: 6,
-                            spreadRadius: 0,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
+                        child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  AlarmEditorScreen(existing: alarm),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: isGlass
+                                  ? null
+                                  : BorderDirectional(
+                                      start: BorderSide(
+                                        color: accent,
+                                        width: 4.5,
+                                      ),
+                                    ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(13),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: BorderDirectional(
-                                  start: BorderSide(
-                                    color: accent,
-                                    width: 4.5,
-                                  ),
-                                ),
-                              ),
-                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Row 1: Time pill + Full-width Alarm Title (uses the entire width!)
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          gradient: alarm.isEnabled
-                                              ? LinearGradient(
-                                                  colors: [
-                                                    accent.withOpacity(
-                                                        isDark ? 0.35 : 0.16),
-                                                    accent.withOpacity(
-                                                        isDark ? 0.20 : 0.08),
-                                                  ],
-                                                  begin: Alignment.topLeft,
-                                                  end: Alignment.bottomRight,
-                                                )
-                                              : null,
-                                          color: alarm.isEnabled
-                                              ? null
-                                              : cs.surfaceContainerHighest,
-                                          borderRadius:
-                                              BorderRadius.circular(9),
-                                        ),
+                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Row 1: Time pill + Full-width Alarm Title (uses the entire width!)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: isGlass
+                                          ? BoxDecoration(
+                                              gradient: LinearGradient(
+                                                colors: isDark
+                                                    ? [
+                                                        const Color(0xFF385678).withOpacity(0.62),
+                                                        const Color(0xFF101E2E).withOpacity(0.75),
+                                                      ]
+                                                    : [
+                                                        Colors.white.withOpacity(0.92),
+                                                        const Color(0xFFE2E8F0).withOpacity(0.68),
+                                                      ],
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                              ),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: isDark
+                                                    ? const Color(0xFFE0F2FE).withOpacity(0.72)
+                                                    : Colors.white.withOpacity(0.95),
+                                                width: 1.3,
+                                              ),
+                                            )
+                                          : BoxDecoration(
+                                              gradient: alarm.isEnabled
+                                                  ? LinearGradient(
+                                                      colors: [
+                                                        accent.withOpacity(
+                                                            isDark ? 0.35 : 0.16),
+                                                        accent.withOpacity(
+                                                            isDark ? 0.20 : 0.08),
+                                                      ],
+                                                      begin: Alignment.topLeft,
+                                                      end: Alignment.bottomRight,
+                                                    )
+                                                  : null,
+                                              color: alarm.isEnabled
+                                                  ? null
+                                                  : cs.surfaceContainerHighest,
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                            ),
                                         child: Text(
                                           fmt.format(displayTime),
                                           style: TextStyle(
@@ -1405,7 +1396,58 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                             ),
                           ),
                         ),
-                      ),
+                      );
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 9),
+                      decoration: (isGlass && glassDeco != null)
+                          ? glassDeco
+                          : BoxDecoration(
+                              color: (alarm.isEnabled && cardGrad != null)
+                                  ? null
+                                  : (isDark
+                                      ? (alarm.isEnabled
+                                          ? const Color(0xFF16223A)
+                                          : const Color(0xFF11192B))
+                                      : (alarm.isEnabled
+                                          ? Colors.white
+                                          : const Color(0xFFF8FAFC))),
+                              gradient: alarm.isEnabled ? cardGrad : null,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: alarm.isEnabled
+                                    ? accent.withOpacity(isDark ? 0.45 : 0.30)
+                                    : cs.outlineVariant.withOpacity(0.55),
+                                width: 1.1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: isDark
+                                      ? Colors.black.withOpacity(0.75)
+                                      : const Color(0xFF0F172A).withOpacity(0.24),
+                                  blurRadius: 12,
+                                  spreadRadius: 1,
+                                  offset: const Offset(0, 5),
+                                ),
+                                BoxShadow(
+                                  color: isDark
+                                      ? Colors.black.withOpacity(0.50)
+                                      : accent.withOpacity(0.14),
+                                  blurRadius: 6,
+                                  spreadRadius: 0,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                      child: (isGlass && glassDeco != null)
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                                child: cardContent,
+                              ),
+                            )
+                          : cardContent,
                     );
                   },
                 );

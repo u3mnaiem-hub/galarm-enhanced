@@ -35,6 +35,7 @@ enum AppColorTheme {
 
 class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
   final AppThemeStyle style;
+  final bool isGlass;
   final LinearGradient? appBarGradient;
   final LinearGradient? scaffoldGradient;
   final LinearGradient? pillGradient;
@@ -44,6 +45,7 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
 
   const U3mGradientTheme({
     required this.style,
+    this.isGlass = false,
     this.appBarGradient,
     this.scaffoldGradient,
     this.pillGradient,
@@ -55,6 +57,7 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
   @override
   U3mGradientTheme copyWith({
     AppThemeStyle? style,
+    bool? isGlass,
     LinearGradient? appBarGradient,
     LinearGradient? scaffoldGradient,
     LinearGradient? pillGradient,
@@ -64,6 +67,7 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
   }) {
     return U3mGradientTheme(
       style: style ?? this.style,
+      isGlass: isGlass ?? this.isGlass,
       appBarGradient: appBarGradient ?? this.appBarGradient,
       scaffoldGradient: scaffoldGradient ?? this.scaffoldGradient,
       pillGradient: pillGradient ?? this.pillGradient,
@@ -78,6 +82,7 @@ class U3mGradientTheme extends ThemeExtension<U3mGradientTheme> {
     if (other is! U3mGradientTheme) return this;
     return U3mGradientTheme(
       style: t < 0.5 ? style : other.style,
+      isGlass: t < 0.5 ? isGlass : other.isGlass,
       appBarGradient: LinearGradient.lerp(appBarGradient, other.appBarGradient, t),
       scaffoldGradient: LinearGradient.lerp(scaffoldGradient, other.scaffoldGradient, t),
       pillGradient: LinearGradient.lerp(pillGradient, other.pillGradient, t),
@@ -669,6 +674,58 @@ class AppTheme {
     return palettes[theme] ?? palettes[AppColorTheme.royalBlue]!;
   }
 
+  static bool isGlassOf(BuildContext context) {
+    return Theme.of(context).extension<U3mGradientTheme>()?.isGlass ?? false;
+  }
+
+  static BoxDecoration? glassCardDecorationOf(
+    BuildContext context, {
+    double radius = 15,
+  }) {
+    if (!isGlassOf(context)) return null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? [
+                const Color(0xFF223E5C).withOpacity(0.52),
+                const Color(0xFF0C1826).withOpacity(0.42),
+                const Color(0xFF18304A).withOpacity(0.54),
+              ]
+            : [
+                Colors.white.withOpacity(0.72),
+                const Color(0xFFF8FBFF).withOpacity(0.42),
+                const Color(0xFFE6EEF6).withOpacity(0.62),
+              ],
+        stops: const [0.0, 0.48, 1.0],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: isDark
+            ? const Color(0xFFBAE6FD).withOpacity(0.62)
+            : Colors.white.withOpacity(0.92),
+        width: 1.6,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: isDark
+              ? Colors.black.withOpacity(0.65)
+              : const Color(0xFF1E3A5F).withOpacity(0.14),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+        if (isDark)
+          BoxShadow(
+            color: const Color(0xFF38BDF8).withOpacity(0.12),
+            blurRadius: 14,
+            spreadRadius: 0,
+          ),
+      ],
+    );
+  }
+
   static LinearGradient? cardGradientOf(BuildContext context) {
     return Theme.of(context).extension<U3mGradientTheme>()?.cardGradient;
   }
@@ -692,6 +749,68 @@ class AppTheme {
     final ext = Theme.of(context).extension<U3mGradientTheme>();
     final grad = ext?.scaffoldGradient;
     if (grad == null) return child;
+    if (ext?.isGlass == true) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(gradient: grad),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              top: -40,
+              left: -50,
+              child: IgnorePointer(
+                child: Container(
+                  width: 240,
+                  height: 240,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: isDark
+                          ? [
+                              const Color(0xFF38BDF8).withOpacity(0.22),
+                              Colors.transparent,
+                            ]
+                          : [
+                              const Color(0xFFBADAF9).withOpacity(0.75),
+                              Colors.transparent,
+                            ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 160,
+              right: -60,
+              child: IgnorePointer(
+                child: Container(
+                  width: 260,
+                  height: 260,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: isDark
+                          ? [
+                              const Color(0xFF0EA5E9).withOpacity(0.18),
+                              Colors.transparent,
+                            ]
+                          : [
+                              const Color(0xFFFFE0A6).withOpacity(0.75),
+                              Colors.transparent,
+                            ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
+      );
+    }
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -821,37 +940,140 @@ class AppTheme {
     );
   }
 
+  static U3mGradientTheme _buildGlassExt({required bool isDark}) {
+    if (isDark) {
+      return U3mGradientTheme(
+        style: AppThemeStyle.gradientDiagonal,
+        isGlass: true,
+        appBarGradient: const LinearGradient(
+          colors: [Color(0xFF08121E), Color(0xFF0F2033), Color(0xFF091522)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        scaffoldGradient: const LinearGradient(
+          colors: [Color(0xFF060D16), Color(0xFF0D1B2A), Color(0xFF07111C)],
+          stops: [0.0, 0.5, 1.0],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        pillGradient: const LinearGradient(
+          colors: [Color(0xFF1E3A5F), Color(0xFF0D253C)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        cardGradient: LinearGradient(
+          colors: [
+            const Color(0xFF223E5C).withOpacity(0.48),
+            const Color(0xFF0C1826).withOpacity(0.38),
+            const Color(0xFF18304A).withOpacity(0.50),
+          ],
+          stops: const [0.0, 0.5, 1.0],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        navBarGradient: LinearGradient(
+          colors: [
+            const Color(0xFF122234).withOpacity(0.82),
+            const Color(0xFF08101A).withOpacity(0.94),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        accentGradient: const LinearGradient(
+          colors: [Color(0xFF7DB9EE), Color(0xFF3072AF), Color(0xFF194B7A)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    return U3mGradientTheme(
+      style: AppThemeStyle.gradientDiagonal,
+      isGlass: true,
+      appBarGradient: const LinearGradient(
+        colors: [Color(0xFFE5EEF6), Color(0xFFF3F5F8), Color(0xFFF5EFE3)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      scaffoldGradient: const LinearGradient(
+        colors: [Color(0xFFD8E5F2), Color(0xFFEEF3F7), Color(0xFFF6EFE0), Color(0xFFDCE6F0)],
+        stops: [0.0, 0.38, 0.72, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      pillGradient: LinearGradient(
+        colors: [
+          Colors.white.withOpacity(0.90),
+          const Color(0xFFE2E8F0).withOpacity(0.75),
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+      cardGradient: LinearGradient(
+        colors: [
+          Colors.white.withOpacity(0.66),
+          const Color(0xFFF8FBFF).withOpacity(0.38),
+          const Color(0xFFE6EEF6).withOpacity(0.56),
+        ],
+        stops: const [0.0, 0.5, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      navBarGradient: LinearGradient(
+        colors: [
+          Colors.white.withOpacity(0.78),
+          const Color(0xFFECF2F8).withOpacity(0.92),
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+      accentGradient: const LinearGradient(
+        colors: [Color(0xFF7DB9EE), Color(0xFF3072AF), Color(0xFF194B7A)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    );
+  }
+
   static ThemeData light([
     AppColorTheme colorTheme = AppColorTheme.royalBlue,
     AppThemeStyle style = AppThemeStyle.solid,
+    bool glassEnabled = false,
   ]) {
     final p = paletteOf(colorTheme);
-    final isLightBar = p.appBarLight.computeLuminance() > 0.45;
-    final gradExt = _buildGradientExt(
-      style: style,
-      appBarStart: p.appBarLight,
-      appBarMid: p.gradientMidLight,
-      appBarEnd: p.gradientEndLight,
-      scaffoldStart: p.scaffoldLight,
-      scaffoldMid: p.scaffoldGradientMidLight,
-      scaffoldEnd: p.scaffoldGradientEndLight,
-      primaryColor: p.primaryLight,
-      secondaryColor: p.secondaryLight,
-      cardBase: Colors.white,
-      isDark: false,
-    );
+    final isLightBar = glassEnabled || p.appBarLight.computeLuminance() > 0.45;
+    final gradExt = glassEnabled
+        ? _buildGlassExt(isDark: false)
+        : _buildGradientExt(
+            style: style,
+            appBarStart: p.appBarLight,
+            appBarMid: p.gradientMidLight,
+            appBarEnd: p.gradientEndLight,
+            scaffoldStart: p.scaffoldLight,
+            scaffoldMid: p.scaffoldGradientMidLight,
+            scaffoldEnd: p.scaffoldGradientEndLight,
+            primaryColor: p.primaryLight,
+            secondaryColor: p.secondaryLight,
+            cardBase: Colors.white,
+            isDark: false,
+          );
+    final primary = glassEnabled ? const Color(0xFF1E3A5F) : p.primaryLight;
+    final secondary = glassEnabled ? const Color(0xFF0F766E) : p.secondaryLight;
+    final appBarBg = glassEnabled ? const Color(0xFFEAF0F6) : p.appBarLight;
+    final appBarFg = glassEnabled ? const Color(0xFF0F172A) : p.appBarForegroundLight;
+    final scaffoldBg = glassEnabled ? const Color(0xFFE5EDF5) : p.scaffoldLight;
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: p.primaryLight,
+      seedColor: primary,
       brightness: Brightness.light,
-      primary: p.primaryLight,
-      secondary: p.secondaryLight,
+      primary: primary,
+      secondary: secondary,
       tertiary: const Color(0xFF7C3AED),
-      surface: const Color(0xFFFFFFFF),
+      surface: glassEnabled ? const Color(0xFFF4F8FC) : const Color(0xFFFFFFFF),
     );
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: p.scaffoldLight,
+      scaffoldBackgroundColor: scaffoldBg,
       visualDensity: VisualDensity.compact,
     );
     return base.copyWith(
@@ -860,16 +1082,16 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         toolbarHeight: 54,
-        backgroundColor: p.appBarLight,
-        foregroundColor: p.appBarForegroundLight,
-        elevation: 4,
+        backgroundColor: appBarBg,
+        foregroundColor: appBarFg,
+        elevation: glassEnabled ? 0 : 4,
         shadowColor: isLightBar
             ? Colors.black.withOpacity(0.12)
-            : p.appBarLight.withOpacity(0.45),
-        iconTheme: IconThemeData(color: p.appBarForegroundLight),
-        actionsIconTheme: IconThemeData(color: p.appBarForegroundLight),
+            : appBarBg.withOpacity(0.45),
+        iconTheme: IconThemeData(color: appBarFg),
+        actionsIconTheme: IconThemeData(color: appBarFg),
         titleTextStyle: TextStyle(
-          color: p.appBarForegroundLight,
+          color: appBarFg,
           fontSize: 18,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.2,
@@ -877,33 +1099,36 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        elevation: 10,
+        elevation: glassEnabled ? 0 : 10,
         shadowColor: const Color(0xFF0F172A).withOpacity(0.22),
-        indicatorColor: p.primaryLight.withOpacity(0.14),
+        indicatorColor: primary.withOpacity(0.14),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? p.primaryLight : const Color(0xFF475569),
+            color: selected ? primary : const Color(0xFF475569),
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? p.primaryLight : const Color(0xFF64748B),
+            color: selected ? primary : const Color(0xFF64748B),
           );
         }),
       ),
       cardTheme: CardTheme(
-        color: Colors.white,
-        elevation: 6,
-        shadowColor: const Color(0xFF0F172A).withOpacity(0.28),
+        color: glassEnabled ? Colors.white.withOpacity(0.72) : Colors.white,
+        elevation: glassEnabled ? 2 : 6,
+        shadowColor: const Color(0xFF0F172A).withOpacity(0.22),
         margin: const EdgeInsets.only(bottom: 10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: const Color(0xFFCBD5E1).withOpacity(0.75),
+            color: glassEnabled
+                ? Colors.white.withOpacity(0.95)
+                : const Color(0xFFCBD5E1).withOpacity(0.75),
+            width: glassEnabled ? 1.5 : 1.0,
           ),
         ),
       ),
@@ -955,31 +1180,39 @@ class AppTheme {
   static ThemeData dark([
     AppColorTheme colorTheme = AppColorTheme.royalBlue,
     AppThemeStyle style = AppThemeStyle.solid,
+    bool glassEnabled = false,
   ]) {
     final p = paletteOf(colorTheme);
-    final gradExt = _buildGradientExt(
-      style: style,
-      appBarStart: p.appBarDark,
-      appBarEnd: p.gradientEndDark,
-      scaffoldStart: p.scaffoldDark,
-      scaffoldEnd: p.scaffoldGradientEndDark,
-      primaryColor: p.primaryLight,
-      secondaryColor: p.secondaryDark,
-      cardBase: p.cardDark,
-      isDark: true,
-    );
+    final gradExt = glassEnabled
+        ? _buildGlassExt(isDark: true)
+        : _buildGradientExt(
+            style: style,
+            appBarStart: p.appBarDark,
+            appBarEnd: p.gradientEndDark,
+            scaffoldStart: p.scaffoldDark,
+            scaffoldEnd: p.scaffoldGradientEndDark,
+            primaryColor: p.primaryLight,
+            secondaryColor: p.secondaryDark,
+            cardBase: p.cardDark,
+            isDark: true,
+          );
+    final primary = glassEnabled ? const Color(0xFF38BDF8) : p.primaryDark;
+    final secondary = glassEnabled ? const Color(0xFF22D3EE) : p.secondaryDark;
+    final appBarBg = glassEnabled ? const Color(0xFF0B1624) : p.appBarDark;
+    final scaffoldBg = glassEnabled ? const Color(0xFF060D16) : p.scaffoldDark;
+    final cardBg = glassEnabled ? const Color(0xFF14263C) : p.cardDark;
     final colorScheme = ColorScheme.fromSeed(
       seedColor: p.primaryLight,
       brightness: Brightness.dark,
-      primary: p.primaryDark,
-      secondary: p.secondaryDark,
+      primary: primary,
+      secondary: secondary,
       tertiary: const Color(0xFFA78BFA),
-      surface: p.cardDark,
+      surface: cardBg,
     );
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: p.scaffoldDark,
+      scaffoldBackgroundColor: scaffoldBg,
       visualDensity: VisualDensity.compact,
     );
     return base.copyWith(
@@ -988,9 +1221,9 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         toolbarHeight: 54,
-        backgroundColor: p.appBarDark,
+        backgroundColor: appBarBg,
         foregroundColor: Colors.white,
-        elevation: 4,
+        elevation: glassEnabled ? 0 : 4,
         shadowColor: Colors.black.withOpacity(0.6),
         titleTextStyle: const TextStyle(
           color: Colors.white,
@@ -1000,33 +1233,36 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: p.appBarDark,
-        elevation: 10,
-        indicatorColor: p.primaryDark.withOpacity(0.24),
+        backgroundColor: appBarBg,
+        elevation: glassEnabled ? 0 : 10,
+        indicatorColor: primary.withOpacity(0.24),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? p.primaryDark : const Color(0xFF94A3B8),
+            color: selected ? primary : const Color(0xFF94A3B8),
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? p.primaryDark : const Color(0xFF94A3B8),
+            color: selected ? primary : const Color(0xFF94A3B8),
           );
         }),
       ),
       cardTheme: CardTheme(
-        color: p.cardDark,
-        elevation: 8,
+        color: glassEnabled ? cardBg.withOpacity(0.65) : cardBg,
+        elevation: glassEnabled ? 4 : 8,
         shadowColor: Colors.black.withOpacity(0.75),
         margin: const EdgeInsets.only(bottom: 10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: const Color(0xFF334155).withOpacity(0.75),
+            color: glassEnabled
+                ? const Color(0xFFBAE6FD).withOpacity(0.60)
+                : const Color(0xFF334155).withOpacity(0.75),
+            width: glassEnabled ? 1.5 : 1.0,
           ),
         ),
       ),
