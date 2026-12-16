@@ -150,8 +150,8 @@ class _GAlarmEnhancedAppState extends ConsumerState<GAlarmEnhancedApp> {
     return MaterialApp(
       title: 'U3m Alarm',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(colorTheme, themeStyle, glassEnabled: glassEnabled),
-      darkTheme: AppTheme.dark(colorTheme, themeStyle, glassEnabled: glassEnabled),
+      theme: AppTheme.light(colorTheme, themeStyle, glassEnabled),
+      darkTheme: AppTheme.dark(colorTheme, themeStyle, glassEnabled),
       themeMode: themeMode,
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],
