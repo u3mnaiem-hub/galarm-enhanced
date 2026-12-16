@@ -690,38 +690,87 @@ class AppTheme {
         end: Alignment.bottomRight,
         colors: isDark
             ? [
-                const Color(0xFF223E5C).withOpacity(0.52),
-                const Color(0xFF0C1826).withOpacity(0.42),
-                const Color(0xFF18304A).withOpacity(0.54),
+                const Color(0xFF224264).withOpacity(0.46),
+                const Color(0xFF0A1624).withOpacity(0.28),
+                const Color(0xFF183654).withOpacity(0.48),
               ]
             : [
-                Colors.white.withOpacity(0.72),
-                const Color(0xFFF8FBFF).withOpacity(0.42),
-                const Color(0xFFE6EEF6).withOpacity(0.62),
+                Colors.white.withOpacity(0.54),
+                const Color(0xFFF4F9FF).withOpacity(0.22),
+                Colors.white.withOpacity(0.44),
               ],
         stops: const [0.0, 0.48, 1.0],
       ),
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(
         color: isDark
-            ? const Color(0xFFBAE6FD).withOpacity(0.62)
-            : Colors.white.withOpacity(0.92),
-        width: 1.6,
+            ? const Color(0xFFBAE6FD).withOpacity(0.75)
+            : Colors.white.withOpacity(0.95),
+        width: 1.8,
       ),
       boxShadow: [
         BoxShadow(
           color: isDark
-              ? Colors.black.withOpacity(0.65)
-              : const Color(0xFF1E3A5F).withOpacity(0.14),
-          blurRadius: 20,
+              ? Colors.black.withOpacity(0.72)
+              : const Color(0xFF1E3A5F).withOpacity(0.18),
+          blurRadius: 22,
           offset: const Offset(0, 8),
         ),
         if (isDark)
           BoxShadow(
-            color: const Color(0xFF38BDF8).withOpacity(0.12),
-            blurRadius: 14,
-            spreadRadius: 0,
+            color: const Color(0xFF38BDF8).withOpacity(0.20),
+            blurRadius: 16,
+            spreadRadius: 1,
           ),
+      ],
+    );
+  }
+
+  /// Renders the inner 3D crystal bevel + diagonal glass reflection sheen.
+  static Widget glassCardInnerOverlay(
+    BuildContext context, {
+    required Widget child,
+    double radius = 15,
+  }) {
+    if (!isGlassOf(context)) return child;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              margin: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular((radius - 2.5).clamp(4, 24)),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFFBAE6FD).withOpacity(0.28)
+                      : Colors.white.withOpacity(0.75),
+                  width: 1.0,
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [
+                          const Color(0xFFE0F2FE).withOpacity(0.20),
+                          const Color(0xFFBAE6FD).withOpacity(0.05),
+                          Colors.transparent,
+                          const Color(0xFFBAE6FD).withOpacity(0.08),
+                        ]
+                      : [
+                          Colors.white.withOpacity(0.62),
+                          Colors.white.withOpacity(0.14),
+                          Colors.transparent,
+                          Colors.white.withOpacity(0.20),
+                        ],
+                  stops: const [0.0, 0.28, 0.50, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -759,22 +808,22 @@ class AppTheme {
           fit: StackFit.expand,
           children: [
             Positioned(
-              top: -40,
+              top: -30,
               left: -50,
               child: IgnorePointer(
                 child: Container(
-                  width: 240,
-                  height: 240,
+                  width: 300,
+                  height: 300,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: isDark
                           ? [
-                              const Color(0xFF38BDF8).withOpacity(0.22),
+                              const Color(0xFF38BDF8).withOpacity(0.32),
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFBADAF9).withOpacity(0.75),
+                              const Color(0xFF93C5FD).withOpacity(0.85),
                               Colors.transparent,
                             ],
                     ),
@@ -783,22 +832,46 @@ class AppTheme {
               ),
             ),
             Positioned(
-              top: 160,
-              right: -60,
+              top: 180,
+              right: -70,
               child: IgnorePointer(
                 child: Container(
-                  width: 260,
-                  height: 260,
+                  width: 320,
+                  height: 320,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: isDark
                           ? [
-                              const Color(0xFF0EA5E9).withOpacity(0.18),
+                              const Color(0xFF0EA5E9).withOpacity(0.28),
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFFFE0A6).withOpacity(0.75),
+                              const Color(0xFFFCD34D).withOpacity(0.55),
+                              Colors.transparent,
+                            ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 60,
+              left: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 280,
+                  height: 280,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: isDark
+                          ? [
+                              const Color(0xFF1D4ED8).withOpacity(0.30),
+                              Colors.transparent,
+                            ]
+                          : [
+                              const Color(0xFFBAE6FD).withOpacity(0.82),
                               Colors.transparent,
                             ],
                     ),
@@ -973,8 +1046,8 @@ class AppTheme {
         ),
         navBarGradient: LinearGradient(
           colors: [
-            const Color(0xFF122234).withOpacity(0.82),
-            const Color(0xFF08101A).withOpacity(0.94),
+            const Color(0xFF122234).withOpacity(0.62),
+            const Color(0xFF08101A).withOpacity(0.80),
           ],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -1021,8 +1094,8 @@ class AppTheme {
       ),
       navBarGradient: LinearGradient(
         colors: [
-          Colors.white.withOpacity(0.78),
-          const Color(0xFFECF2F8).withOpacity(0.92),
+          Colors.white.withOpacity(0.58),
+          const Color(0xFFECF2F8).withOpacity(0.78),
         ],
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,

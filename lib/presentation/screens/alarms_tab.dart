@@ -1443,8 +1443,12 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(15),
                               child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                                child: cardContent,
+                                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: AppTheme.glassCardInnerOverlay(
+                                  context,
+                                  radius: 15,
+                                  child: cardContent,
+                                ),
                               ),
                             )
                           : cardContent,
@@ -1486,9 +1490,14 @@ class _FilterPill extends StatelessWidget {
         theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
     final isLightAppBar = !isDark && appBarBg.computeLuminance() > 0.45;
     final gradExt = theme.extension<U3mGradientTheme>();
-    final fgColor = fixedBgColor != null
-        ? Colors.white
-        : (theme.appBarTheme.foregroundColor ?? Colors.white);
+    final isGlass = gradExt?.isGlass ?? false;
+    final fgColor = isGlass
+        ? (selected
+            ? Colors.white
+            : (isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A)))
+        : (fixedBgColor != null
+            ? Colors.white
+            : (theme.appBarTheme.foregroundColor ?? Colors.white));
 
     final Color pillBaseColor = fixedBgColor ??
         (isLightAppBar
@@ -1523,6 +1532,85 @@ class _FilterPill extends StatelessWidget {
         stops: barGrad.stops,
         begin: barGrad.begin,
         end: barGrad.end,
+      );
+    }
+
+    if (isGlass) {
+      return Container(
+        decoration: BoxDecoration(
+          gradient: selected
+              ? LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFF16556E), const Color(0xFF0A283C)]
+                      : [const Color(0xFF334155), const Color(0xFF0F172A)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                )
+              : LinearGradient(
+                  colors: isDark
+                      ? [
+                          const Color(0xFF2C4460).withOpacity(0.55),
+                          const Color(0xFF0E1A28).withOpacity(0.68),
+                        ]
+                      : [
+                          Colors.white.withOpacity(0.76),
+                          const Color(0xFFE2EBF5).withOpacity(0.50),
+                        ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? (isDark
+                    ? const Color(0xFF7DD3FC)
+                    : Colors.white.withOpacity(0.92))
+                : (isDark
+                    ? const Color(0xFFBAE6FD).withOpacity(0.48)
+                    : Colors.white.withOpacity(0.92)),
+            width: selected ? 1.6 : 1.3,
+          ),
+          boxShadow: [
+            if (selected && isDark)
+              BoxShadow(
+                color: const Color(0xFF38BDF8).withOpacity(0.45),
+                blurRadius: 14,
+              )
+            else
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.38 : 0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 15, color: fgColor),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                      color: fgColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
 

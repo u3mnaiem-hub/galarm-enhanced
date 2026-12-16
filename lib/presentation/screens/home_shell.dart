@@ -306,34 +306,57 @@ class _HomeShellState extends ConsumerState<HomeShell>
         final double iconOpacity = _isMicBlinking
             ? (0.55 + (_micBlinkCtrl.value * 0.45))
             : (baseOpacity + 0.24).clamp(0.55, 1.0);
-        return Material(
-          color: alwaysRed.withOpacity(bgOpacity),
-          shape: CircleBorder(
-            side: BorderSide(
-              color: Colors.white.withOpacity(_isMicBlinking ? 0.55 : 0.35),
-              width: 2,
+        final isGlass = AppTheme.isGlassOf(context);
+        return Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: isGlass
+                ? RadialGradient(
+                    center: const Alignment(-0.35, -0.45),
+                    colors: [
+                      const Color(0xFFFFB4B4).withOpacity(bgOpacity),
+                      alwaysRed.withOpacity(bgOpacity),
+                      const Color(0xFF991B1B).withOpacity(bgOpacity),
+                    ],
+                  )
+                : null,
+            color: isGlass ? null : alwaysRed.withOpacity(bgOpacity),
+            border: Border.all(
+              color: Colors.white.withOpacity(
+                isGlass ? 0.85 : (_isMicBlinking ? 0.55 : 0.35),
+              ),
+              width: isGlass ? 2.0 : 2.0,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: alwaysRed.withOpacity(isGlass ? 0.52 : 0.45),
+                blurRadius: isGlass ? 18 : 10,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
-          elevation: 6,
-          shadowColor: alwaysRed.withOpacity(0.55),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => const VoiceAssistantSheet(),
-              );
-            },
-            child: Tooltip(
-              message: context.tr('Voice Assistant', 'المساعد الصوتي'),
-              child: SizedBox(
-                width: 84,
-                height: 84,
-                child: Icon(
-                  Icons.mic_rounded,
-                  size: 42,
-                  color: Colors.white.withOpacity(iconOpacity),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => const VoiceAssistantSheet(),
+                );
+              },
+              child: Tooltip(
+                message: context.tr('Voice Assistant', 'المساعد الصوتي'),
+                child: SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Icon(
+                    Icons.mic_rounded,
+                    size: 42,
+                    color: Colors.white.withOpacity(iconOpacity),
+                  ),
                 ),
               ),
             ),
@@ -489,7 +512,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
           ? ClipRect(
               child: BackdropFilter(
                 filter: isGlass
-                    ? ImageFilter.blur(sigmaX: 16, sigmaY: 16)
+                    ? ImageFilter.blur(sigmaX: 22, sigmaY: 22)
                     : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                 child: Container(
                   decoration: BoxDecoration(
