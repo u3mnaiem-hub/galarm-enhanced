@@ -1,5 +1,6 @@
 package com.galarmenhanced.app.stickynote
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -59,13 +60,16 @@ class StickyNoteOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private val activeViews = mutableMapOf<String, Pair<View, WindowManager.LayoutParams>>()
+    private var edgeHandlePair: Pair<View, WindowManager.LayoutParams>? = null
+    private val edgeTapTimestamps = mutableListOf<Long>()
     private var hasHomeSignal = false
     private var isCurrentlyOnHome = true
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        startForegroundNotification()
+        createNotificationChannel()
+        startForeground(NOTIF_ID, buildNotification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,6 +86,8 @@ class StickyNoteOverlayService : Service() {
                 syncOverlays()
             }
             else -> {
+                val nm = getSystemService(NotificationManager::class.java)
+                nm?.notify(NOTIF_ID, buildNotification())
                 syncOverlays()
             }
         }
@@ -95,7 +101,7 @@ class StickyNoteOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startForegroundNotification() {
+    private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
@@ -108,7 +114,9 @@ class StickyNoteOverlayService : Service() {
             }
             nm.createNotificationChannel(channel)
         }
+    }
 
+    private fun buildNotification(): Notification {
         val openAppIntent = PendingIntent.getActivity(
             this,
             7742,
@@ -116,16 +124,31 @@ class StickyNoteOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("U3m Sticky Note")
-            .setContentText("الملاحظات الصفراء العائمة نشطة على الشاشة")
+            .setContentText("الملاحظات الصفراء العائمة نشطة")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent)
-            .build()
 
-        startForeground(NOTIF_ID, notif)
+        if (StickyNoteStore.isNotifActionEnabled(this)) {
+            val captureIntent = PendingIntent.getActivity(
+                this,
+                7743,
+                Intent(this, StickyNoteCaptureActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                0,
+                "➕ ملاحظة سريعة",
+                captureIntent
+            )
+        }
+
+        return builder.build()
     }
 
     private fun syncOverlays() {
@@ -140,10 +163,11 @@ class StickyNoteOverlayService : Service() {
             return
         }
 
+        syncEdgeHandle()
+
         val visibleNotes = StickyNoteStore.getNotes(this).filter { it.isVisibleOnScreen }
         val visibleIds = visibleNotes.map { it.id }.toSet()
 
-        // Remove notes no longer visible
         val toRemove = activeViews.keys.filter { it !in visibleIds }
         for (id in toRemove) {
             activeViews.remove(id)?.let { (view, _) ->
@@ -151,13 +175,7 @@ class StickyNoteOverlayService : Service() {
             }
         }
 
-        // Add or update visible notes
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val overlayType = overlayWindowType()
 
         for (note in visibleNotes) {
             if (activeViews.containsKey(note.id)) continue
@@ -182,6 +200,91 @@ class StickyNoteOverlayService : Service() {
             }
         }
     }
+
+    private fun syncEdgeHandle() {
+        val enabled = StickyNoteStore.isEdgeTriggerEnabled(this)
+        if (!enabled) {
+            edgeHandlePair?.let { (view, _) ->
+                runCatching { windowManager.removeView(view) }
+            }
+            edgeHandlePair = null
+            return
+        }
+        if (edgeHandlePair != null) return
+
+        val handleView = StickyNoteEdgeHandleView(this)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.RIGHT
+            x = 0
+            y = StickyNoteStore.getEdgeHandleY(this@StickyNoteOverlayService)
+        }
+
+        var initialY = 0
+        var initialTouchY = 0f
+        var initialTouchX = 0f
+
+        handleView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialY = params.y
+                    initialTouchY = event.rawY
+                    initialTouchX = event.rawX
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (event.rawY - initialTouchY).toInt()
+                    params.y = (initialY + dy).coerceAtLeast(100)
+                    runCatching { windowManager.updateViewLayout(handleView, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dist = hypot(
+                        (event.rawX - initialTouchX).toDouble(),
+                        (event.rawY - initialTouchY).toDouble()
+                    )
+                    if (dist < 14.0) {
+                        val now = System.currentTimeMillis()
+                        edgeTapTimestamps.removeAll { now - it > 700L }
+                        edgeTapTimestamps.add(now)
+                        if (edgeTapTimestamps.size >= 3) {
+                            edgeTapTimestamps.clear()
+                            val captureIntent = Intent(
+                                this@StickyNoteOverlayService,
+                                StickyNoteCaptureActivity::class.java
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            }
+                            startActivity(captureIntent)
+                        }
+                    } else {
+                        StickyNoteStore.setEdgeHandleY(this@StickyNoteOverlayService, params.y)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        runCatching {
+            windowManager.addView(handleView, params)
+            edgeHandlePair = handleView to params
+        }
+    }
+
+    private fun overlayWindowType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
 
     private fun attachTouchAndDrag(
         view: View,
@@ -241,5 +344,9 @@ class StickyNoteOverlayService : Service() {
             runCatching { windowManager.removeView(pair.first) }
         }
         activeViews.clear()
+        edgeHandlePair?.let { (view, _) ->
+            runCatching { windowManager.removeView(view) }
+        }
+        edgeHandlePair = null
     }
 }

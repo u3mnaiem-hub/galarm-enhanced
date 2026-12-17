@@ -63,6 +63,9 @@ object StickyNoteStore {
     private const val KEY_TRIPLE_TAP = "triple_tap_enabled"
     private const val KEY_SERVICE_ENABLED = "service_enabled"
     private const val KEY_HOME_ONLY = "home_screen_only"
+    private const val KEY_EDGE_TRIGGER = "edge_trigger_enabled"
+    private const val KEY_NOTIF_ACTION = "notif_action_enabled"
+    private const val KEY_EDGE_Y = "edge_handle_y"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -163,5 +166,26 @@ object StickyNoteStore {
 
     fun setHomeScreenOnly(context: Context, homeOnly: Boolean) {
         prefs(context).edit().putBoolean(KEY_HOME_ONLY, homeOnly).apply()
+    }
+
+    fun isEdgeTriggerEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EDGE_TRIGGER, true)
+
+    fun setEdgeTriggerEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_EDGE_TRIGGER, enabled).apply()
+    }
+
+    fun isNotifActionEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_NOTIF_ACTION, true)
+
+    fun setNotifActionEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_NOTIF_ACTION, enabled).apply()
+    }
+
+    fun getEdgeHandleY(context: Context): Int =
+        prefs(context).getInt(KEY_EDGE_Y, 420)
+
+    fun setEdgeHandleY(context: Context, y: Int) {
+        prefs(context).edit().putInt(KEY_EDGE_Y, y).apply()
     }
 }

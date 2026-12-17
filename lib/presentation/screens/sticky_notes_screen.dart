@@ -18,6 +18,8 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
   bool _serviceEnabled = false;
   bool _tripleTapEnabled = true;
   bool _homeScreenOnly = true;
+  bool _edgeTriggerEnabled = true;
+  bool _notifActionEnabled = true;
   bool _overlayGranted = false;
   bool _micGranted = false;
   bool _accessibilityEnabled = false;
@@ -60,6 +62,8 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
         _serviceEnabled = settings['serviceEnabled'] ?? false;
         _tripleTapEnabled = settings['tripleTapEnabled'] ?? true;
         _homeScreenOnly = settings['homeScreenOnly'] ?? true;
+        _edgeTriggerEnabled = settings['edgeTriggerEnabled'] ?? true;
+        _notifActionEnabled = settings['notifActionEnabled'] ?? true;
         _overlayGranted = perms['overlayGranted'] ?? false;
         _micGranted = perms['micGranted'] ?? false;
         _accessibilityEnabled = perms['accessibilityEnabled'] ?? false;
@@ -260,12 +264,41 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
             },
           ),
           SwitchListTile(
+            value: _edgeTriggerEnabled,
+            title: Text(context.tr('Edge Triple-Tap Handle (Safe from Lock)',
+                'شريط الحافة للضغط 3 مرات (بدون قفل الشاشة)')),
+            subtitle: Text(context.tr(
+              'Slim translucent bar on the side edge: tap 3 times to capture without triggering Double-Tap to Lock',
+              'شريط شبه شفاف على طرف الشاشة: اضغط عليه 3 مرات للتسجيل دون تفعيل قفل الشاشة بالضغطتين',
+            )),
+            onChanged: (val) async {
+              await NativeStickyNoteChannel.updateSettings(
+                  edgeTriggerEnabled: val);
+              _refreshAll();
+            },
+          ),
+          SwitchListTile(
+            value: _notifActionEnabled,
+            title: Text(context.tr('Notification & Quick Tile Shortcut',
+                'زر الإشعار والاختصار العلوي')),
+            subtitle: Text(context.tr(
+              'Adds a 1-tap "New Note" button inside the persistent notification and Quick Settings tile',
+              'يضيف زر «ملاحظة سريعة» في الإشعار الدائم ولوحة الاختصارات العلوية',
+            )),
+            onChanged: (val) async {
+              await NativeStickyNoteChannel.updateSettings(
+                  notifActionEnabled: val);
+              _refreshAll();
+            },
+          ),
+          SwitchListTile(
             value: _tripleTapEnabled,
             title: Text(context.tr(
-                'Triple-Tap to Capture Idea', 'الضغط 3 مرات لتسجيل فكرة')),
+                'Screen-Wide Triple-Tap (Accessibility)',
+                'الضغط 3 مرات على الشاشة (Accessibility)')),
             subtitle: Text(context.tr(
-              'Tap 3 times quickly on your home screen to open Quick Capture',
-              'اضغط 3 مرات بسرعة على الشاشة لفتح نافذة التسجيل الفوري',
+              'Turn off if your phone uses Double-Tap to Lock on empty home space',
+              'أوقفه إذا كان هاتفك يستخدم الضغط مرتين لقفل الشاشة',
             )),
             onChanged: (val) async {
               await NativeStickyNoteChannel.updateSettings(

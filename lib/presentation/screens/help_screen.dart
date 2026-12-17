@@ -168,14 +168,14 @@ class HelpScreen extends ConsumerWidget {
         titleAr: 'الملاحظات السريعة Sticky Note (الأيقونة العائمة والضغط 3 مرات)',
         pointsEn: const [
           'Open Settings -> Sticky Note icon (top bar) to enable Overlay, Microphone, and Accessibility permissions.',
-          'Triple-tap on your phone home screen to open the Quick Capture popup for typing or recording a voice note.',
+          'Triple-tap the slim translucent Edge Handle on the side of your screen (or the Notification / Quick Settings Tile button) to open Quick Capture without triggering Double-Tap to Lock.',
           'After saving, the capture window closes automatically and places a tiny tilted yellow sticky note (1/4 icon size, Scotch tape, folded corner, no text) floating over your home screen.',
           'Drag the mini sticky note anywhere, or tap it to open the full U3m Alarm-style yellow sticky note with text and voice playback.',
           'Tap the red X at the top-left of the full yellow note to close and remove it completely from the screen; restore hidden notes anytime from Sticky Note Control.',
         ],
         pointsAr: const [
           'افتح الإعدادات ثم اضغط أيقونة Sticky Note في الشريط العلوي لتفعيل صلاحيات الظهور فوق التطبيقات والميكروفون وإمكانية الوصول.',
-          'اضغط 3 مرات متتالية على الشاشة الرئيسية للهاتف لفتح نافذة تسجيل الفكرة السريعة (كتابة أو تسجيل صوتي).',
+          'اضغط 3 مرات على شريط الحافة الشفاف على طرف الشاشة (أو اضغط زر «ملاحظة سريعة» في الإشعار الدائم / لوحة الاختصارات العلوية) لفتح نافذة التسجيل الفوري دون تعارض مع قفل الشاشة بالضغطتين (ويمكنك غلق أي منهما من الإعدادات).',
           'بعد الحفظ تُغلق نافذة التسجيل تلقائياً وتظهر ورقة صفراء صغيرة جداً (ربع حجم الأيقونة، مائلة لليسار، بسولوتيب علوي وطيّة سفلية، بدون نص) عائمة فوق الشاشة الرئيسية.',
           'اسحب الورقة الصغيرة لأي مكان أو اضغط عليها لفتح الملاحظة الكاملة بنفس تصميم الورقة الصفراء لإشعار منبه U3m Alarm مع تشغيل الصوت.',
           'الضغط على علامة X الحمراء أعلى شمال الورقة الصفراء يغلقها ويمسحها تماماً من على الشاشة، ولا يمكن إظهارها ثانيةً إلا من لوحة تحكم Sticky Note.',

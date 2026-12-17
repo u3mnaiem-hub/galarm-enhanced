@@ -92,6 +92,8 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                         "serviceEnabled" to StickyNoteStore.isServiceEnabled(activity),
                         "tripleTapEnabled" to StickyNoteStore.isTripleTapEnabled(activity),
                         "homeScreenOnly" to StickyNoteStore.isHomeScreenOnly(activity),
+                        "edgeTriggerEnabled" to StickyNoteStore.isEdgeTriggerEnabled(activity),
+                        "notifActionEnabled" to StickyNoteStore.isNotifActionEnabled(activity),
                     )
                 )
             }
@@ -109,6 +111,18 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                 }
                 call.argument<Boolean>("homeScreenOnly")?.let {
                     StickyNoteStore.setHomeScreenOnly(activity, it)
+                    if (StickyNoteStore.isServiceEnabled(activity)) {
+                        StickyNoteOverlayService.startOrRefresh(activity)
+                    }
+                }
+                call.argument<Boolean>("edgeTriggerEnabled")?.let {
+                    StickyNoteStore.setEdgeTriggerEnabled(activity, it)
+                    if (StickyNoteStore.isServiceEnabled(activity)) {
+                        StickyNoteOverlayService.startOrRefresh(activity)
+                    }
+                }
+                call.argument<Boolean>("notifActionEnabled")?.let {
+                    StickyNoteStore.setNotifActionEnabled(activity, it)
                     if (StickyNoteStore.isServiceEnabled(activity)) {
                         StickyNoteOverlayService.startOrRefresh(activity)
                     }

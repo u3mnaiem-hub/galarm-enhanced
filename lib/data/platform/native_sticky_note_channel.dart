@@ -74,6 +74,8 @@ class NativeStickyNoteChannel {
       'serviceEnabled': raw?['serviceEnabled'] == true,
       'tripleTapEnabled': raw?['tripleTapEnabled'] != false,
       'homeScreenOnly': raw?['homeScreenOnly'] != false,
+      'edgeTriggerEnabled': raw?['edgeTriggerEnabled'] != false,
+      'notifActionEnabled': raw?['notifActionEnabled'] != false,
     };
   }
 
@@ -81,11 +83,15 @@ class NativeStickyNoteChannel {
     bool? serviceEnabled,
     bool? tripleTapEnabled,
     bool? homeScreenOnly,
+    bool? edgeTriggerEnabled,
+    bool? notifActionEnabled,
   }) async {
     await _channel.invokeMethod('updateSettings', {
       if (serviceEnabled != null) 'serviceEnabled': serviceEnabled,
       if (tripleTapEnabled != null) 'tripleTapEnabled': tripleTapEnabled,
       if (homeScreenOnly != null) 'homeScreenOnly': homeScreenOnly,
+      if (edgeTriggerEnabled != null) 'edgeTriggerEnabled': edgeTriggerEnabled,
+      if (notifActionEnabled != null) 'notifActionEnabled': notifActionEnabled,
     });
   }
 
