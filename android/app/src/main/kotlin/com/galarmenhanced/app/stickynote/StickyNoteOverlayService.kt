@@ -25,8 +25,6 @@ class StickyNoteOverlayService : Service() {
     companion object {
         const val ACTION_REFRESH = "com.galarmenhanced.app.stickynote.ACTION_REFRESH"
         const val ACTION_STOP = "com.galarmenhanced.app.stickynote.ACTION_STOP"
-        const val ACTION_HOME_STATE = "com.galarmenhanced.app.stickynote.ACTION_HOME_STATE"
-        const val EXTRA_IS_HOME = "is_home"
         private const val CHANNEL_ID = "u3m_sticky_note_channel"
         private const val NOTIF_ID = 7741
 
@@ -47,23 +45,10 @@ class StickyNoteOverlayService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, StickyNoteOverlayService::class.java))
         }
-
-        fun notifyHomeState(context: Context, isHome: Boolean) {
-            if (!StickyNoteStore.isServiceEnabled(context)) return
-            val intent = Intent(context, StickyNoteOverlayService::class.java).apply {
-                action = ACTION_HOME_STATE
-                putExtra(EXTRA_IS_HOME, isHome)
-            }
-            runCatching { context.startService(intent) }
-        }
     }
 
     private lateinit var windowManager: WindowManager
     private val activeViews = mutableMapOf<String, Pair<View, WindowManager.LayoutParams>>()
-    private var edgeHandlePair: Pair<View, WindowManager.LayoutParams>? = null
-    private val edgeTapTimestamps = mutableListOf<Long>()
-    private var hasHomeSignal = false
-    private var isCurrentlyOnHome = true
 
     override fun onCreate() {
         super.onCreate()
@@ -79,11 +64,6 @@ class StickyNoteOverlayService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
-            }
-            ACTION_HOME_STATE -> {
-                hasHomeSignal = true
-                isCurrentlyOnHome = intent.getBooleanExtra(EXTRA_IS_HOME, true)
-                syncOverlays()
             }
             else -> {
                 val nm = getSystemService(NotificationManager::class.java)
@@ -109,7 +89,7 @@ class StickyNoteOverlayService : Service() {
                 "U3m Sticky Notes",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps floating mini sticky notes active on your home screen"
+                description = "Keeps floating mini sticky notes active on your screen"
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)
@@ -141,11 +121,7 @@ class StickyNoteOverlayService : Service() {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(
-                0,
-                "➕ ملاحظة سريعة",
-                captureIntent
-            )
+            builder.addAction(0, "➕ ملاحظة سريعة", captureIntent)
         }
 
         return builder.build()
@@ -157,14 +133,6 @@ class StickyNoteOverlayService : Service() {
             return
         }
 
-        val homeOnly = StickyNoteStore.isHomeScreenOnly(this)
-        if (homeOnly && hasHomeSignal && !isCurrentlyOnHome) {
-            removeAllOverlays()
-            return
-        }
-
-        syncEdgeHandle()
-
         val visibleNotes = StickyNoteStore.getNotes(this).filter { it.isVisibleOnScreen }
         val visibleIds = visibleNotes.map { it.id }.toSet()
 
@@ -175,7 +143,12 @@ class StickyNoteOverlayService : Service() {
             }
         }
 
-        val overlayType = overlayWindowType()
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
 
         for (note in visibleNotes) {
             if (activeViews.containsKey(note.id)) continue
@@ -200,91 +173,6 @@ class StickyNoteOverlayService : Service() {
             }
         }
     }
-
-    private fun syncEdgeHandle() {
-        val enabled = StickyNoteStore.isEdgeTriggerEnabled(this)
-        if (!enabled) {
-            edgeHandlePair?.let { (view, _) ->
-                runCatching { windowManager.removeView(view) }
-            }
-            edgeHandlePair = null
-            return
-        }
-        if (edgeHandlePair != null) return
-
-        val handleView = StickyNoteEdgeHandleView(this)
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayWindowType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.RIGHT
-            x = 0
-            y = StickyNoteStore.getEdgeHandleY(this@StickyNoteOverlayService)
-        }
-
-        var initialY = 0
-        var initialTouchY = 0f
-        var initialTouchX = 0f
-
-        handleView.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    initialY = params.y
-                    initialTouchY = event.rawY
-                    initialTouchX = event.rawX
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = (event.rawY - initialTouchY).toInt()
-                    params.y = (initialY + dy).coerceAtLeast(100)
-                    runCatching { windowManager.updateViewLayout(handleView, params) }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val dist = hypot(
-                        (event.rawX - initialTouchX).toDouble(),
-                        (event.rawY - initialTouchY).toDouble()
-                    )
-                    if (dist < 14.0) {
-                        val now = System.currentTimeMillis()
-                        edgeTapTimestamps.removeAll { now - it > 700L }
-                        edgeTapTimestamps.add(now)
-                        if (edgeTapTimestamps.size >= 3) {
-                            edgeTapTimestamps.clear()
-                            val captureIntent = Intent(
-                                this@StickyNoteOverlayService,
-                                StickyNoteCaptureActivity::class.java
-                            ).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            }
-                            startActivity(captureIntent)
-                        }
-                    } else {
-                        StickyNoteStore.setEdgeHandleY(this@StickyNoteOverlayService, params.y)
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-
-        runCatching {
-            windowManager.addView(handleView, params)
-            edgeHandlePair = handleView to params
-        }
-    }
-
-    private fun overlayWindowType(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
 
     private fun attachTouchAndDrag(
         view: View,
@@ -344,9 +232,5 @@ class StickyNoteOverlayService : Service() {
             runCatching { windowManager.removeView(pair.first) }
         }
         activeViews.clear()
-        edgeHandlePair?.let { (view, _) ->
-            runCatching { windowManager.removeView(view) }
-        }
-        edgeHandlePair = null
     }
 }

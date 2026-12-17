@@ -1,15 +1,12 @@
 package com.galarmenhanced.app.stickynote
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.FlutterEngine
@@ -90,9 +87,6 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                 result.success(
                     mapOf(
                         "serviceEnabled" to StickyNoteStore.isServiceEnabled(activity),
-                        "tripleTapEnabled" to StickyNoteStore.isTripleTapEnabled(activity),
-                        "homeScreenOnly" to StickyNoteStore.isHomeScreenOnly(activity),
-                        "edgeTriggerEnabled" to StickyNoteStore.isEdgeTriggerEnabled(activity),
                         "notifActionEnabled" to StickyNoteStore.isNotifActionEnabled(activity),
                     )
                 )
@@ -104,21 +98,6 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                         StickyNoteOverlayService.startOrRefresh(activity)
                     } else {
                         StickyNoteOverlayService.stop(activity)
-                    }
-                }
-                call.argument<Boolean>("tripleTapEnabled")?.let {
-                    StickyNoteStore.setTripleTapEnabled(activity, it)
-                }
-                call.argument<Boolean>("homeScreenOnly")?.let {
-                    StickyNoteStore.setHomeScreenOnly(activity, it)
-                    if (StickyNoteStore.isServiceEnabled(activity)) {
-                        StickyNoteOverlayService.startOrRefresh(activity)
-                    }
-                }
-                call.argument<Boolean>("edgeTriggerEnabled")?.let {
-                    StickyNoteStore.setEdgeTriggerEnabled(activity, it)
-                    if (StickyNoteStore.isServiceEnabled(activity)) {
-                        StickyNoteOverlayService.startOrRefresh(activity)
                     }
                 }
                 call.argument<Boolean>("notifActionEnabled")?.let {
@@ -136,12 +115,10 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                     activity,
                     Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
-                val accessibilityEnabled = isAccessibilityServiceEnabled()
                 result.success(
                     mapOf(
                         "overlayGranted" to overlayGranted,
                         "micGranted" to micGranted,
-                        "accessibilityEnabled" to accessibilityEnabled,
                     )
                 )
             }
@@ -163,21 +140,7 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                 )
                 result.success(true)
             }
-            "openAccessibilitySettings" -> {
-                activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                result.success(true)
-            }
             else -> result.notImplemented()
-        }
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val am = activity.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            ?: return false
-        val enabled = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        return enabled.any {
-            it.resolveInfo?.serviceInfo?.packageName == activity.packageName &&
-                it.resolveInfo?.serviceInfo?.name == StickyNoteAccessibilityService::class.java.name
         }
     }
 }

@@ -72,25 +72,16 @@ class NativeStickyNoteChannel {
         await _channel.invokeMethod<Map<dynamic, dynamic>>('getSettings');
     return {
       'serviceEnabled': raw?['serviceEnabled'] == true,
-      'tripleTapEnabled': raw?['tripleTapEnabled'] != false,
-      'homeScreenOnly': raw?['homeScreenOnly'] != false,
-      'edgeTriggerEnabled': raw?['edgeTriggerEnabled'] != false,
       'notifActionEnabled': raw?['notifActionEnabled'] != false,
     };
   }
 
   static Future<void> updateSettings({
     bool? serviceEnabled,
-    bool? tripleTapEnabled,
-    bool? homeScreenOnly,
-    bool? edgeTriggerEnabled,
     bool? notifActionEnabled,
   }) async {
     await _channel.invokeMethod('updateSettings', {
       if (serviceEnabled != null) 'serviceEnabled': serviceEnabled,
-      if (tripleTapEnabled != null) 'tripleTapEnabled': tripleTapEnabled,
-      if (homeScreenOnly != null) 'homeScreenOnly': homeScreenOnly,
-      if (edgeTriggerEnabled != null) 'edgeTriggerEnabled': edgeTriggerEnabled,
       if (notifActionEnabled != null) 'notifActionEnabled': notifActionEnabled,
     });
   }
@@ -101,7 +92,6 @@ class NativeStickyNoteChannel {
     return {
       'overlayGranted': raw?['overlayGranted'] == true,
       'micGranted': raw?['micGranted'] == true,
-      'accessibilityEnabled': raw?['accessibilityEnabled'] == true,
     };
   }
 
@@ -111,9 +101,5 @@ class NativeStickyNoteChannel {
 
   static Future<void> requestMicPermission() async {
     await _channel.invokeMethod('requestMicPermission');
-  }
-
-  static Future<void> openAccessibilitySettings() async {
-    await _channel.invokeMethod('openAccessibilitySettings');
   }
 }

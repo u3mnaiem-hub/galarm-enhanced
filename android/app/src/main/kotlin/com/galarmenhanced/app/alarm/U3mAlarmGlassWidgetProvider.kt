@@ -11,6 +11,7 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.galarmenhanced.app.MainActivity
 import com.galarmenhanced.app.R
+import com.galarmenhanced.app.stickynote.StickyNoteCaptureActivity
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,15 +97,17 @@ class U3mAlarmGlassWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_glass_tint_image, "setImageAlpha", tintAlpha)
             views.setInt(R.id.widget_glass_bg_image, "setImageAlpha", 255)
 
-            val next = findNextUpcomingAlarm(context)
-            if (next != null) {
-                val triggerAt = next.optLong("triggerAtMillis", 0L)
-                val title = next.optString("title", "منبه").ifBlank { "منبه" }
-                val fmt = SimpleDateFormat("hh:mm a", Locale.getDefault())
-                views.setTextViewText(R.id.widget_glass_next_alarm, "${fmt.format(Date(triggerAt))} • $title")
-            } else {
-                views.setTextViewText(R.id.widget_glass_next_alarm, "لا يوجد منبه قادم")
+            // Center yellow Sticky Note button -> open Quick Capture
+            val stickyIntent = Intent(context, StickyNoteCaptureActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
+            val stickyPi = PendingIntent.getActivity(
+                context,
+                5204,
+                stickyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_glass_sticky_note_btn, stickyPi)
 
             // Tap widget body -> open U3m Alarm
             val openAppIntent = Intent(context, MainActivity::class.java).apply {

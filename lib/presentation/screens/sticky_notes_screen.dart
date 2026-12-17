@@ -16,13 +16,9 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
     with WidgetsBindingObserver {
   List<NativeStickyNoteItem> _notes = const [];
   bool _serviceEnabled = false;
-  bool _tripleTapEnabled = true;
-  bool _homeScreenOnly = true;
-  bool _edgeTriggerEnabled = true;
   bool _notifActionEnabled = true;
   bool _overlayGranted = false;
   bool _micGranted = false;
-  bool _accessibilityEnabled = false;
   String _filter = 'all'; // 'all' | 'visible' | 'hidden'
   bool _loading = true;
 
@@ -60,13 +56,9 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
       setState(() {
         _notes = notes;
         _serviceEnabled = settings['serviceEnabled'] ?? false;
-        _tripleTapEnabled = settings['tripleTapEnabled'] ?? true;
-        _homeScreenOnly = settings['homeScreenOnly'] ?? true;
-        _edgeTriggerEnabled = settings['edgeTriggerEnabled'] ?? true;
         _notifActionEnabled = settings['notifActionEnabled'] ?? true;
         _overlayGranted = perms['overlayGranted'] ?? false;
         _micGranted = perms['micGranted'] ?? false;
-        _accessibilityEnabled = perms['accessibilityEnabled'] ?? false;
         _loading = false;
       });
     } catch (_) {
@@ -134,8 +126,8 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
                             const SizedBox(height: 8),
                             Text(
                               context.tr(
-                                'No sticky notes here yet. Triple-tap your home screen or tap + New Sticky Note.',
-                                'لا توجد ملاحظات هنا بعد. اضغط 3 مرات على الشاشة الرئيسية أو اضغط على زر الإضافة بالأسفل.',
+                                'No sticky notes here yet. Tap the yellow Sticky Note button on the home widget or + New Sticky Note below.',
+                                'لا توجد ملاحظات هنا بعد. اضغط زر Sticky Note الأصفر في الويدجت أو زر الإضافة بالأسفل.',
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -152,8 +144,7 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
   }
 
   Widget _buildPermissionsCard(BuildContext context) {
-    final allReady =
-        _overlayGranted && _micGranted && _accessibilityEnabled;
+    final allReady = _overlayGranted && _micGranted;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -170,8 +161,8 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
                 Expanded(
                   child: Text(
                     context.tr(
-                      'Permissions & Triple-Tap Setup',
-                      'الصلاحيات وتفعيل الضغط 3 مرات',
+                      'Required Permissions',
+                      'الصلاحيات المطلوبة',
                     ),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
@@ -197,14 +188,6 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
                 await NativeStickyNoteChannel.requestMicPermission();
                 Future.delayed(const Duration(milliseconds: 500), _refreshAll);
               },
-            ),
-            _permTile(
-              context,
-              title: context.tr(
-                  'Accessibility Service (Triple-Tap & Home Detection)',
-                  'خدمة إمكانية الوصول (للضغط 3 مرات على الشاشة الرئيسية)'),
-              granted: _accessibilityEnabled,
-              onTap: () => NativeStickyNoteChannel.openAccessibilitySettings(),
             ),
           ],
         ),
@@ -251,8 +234,8 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
             title: Text(context.tr(
                 'Show Mini Sticky Notes on Screen', 'إظهار الأيقونات العائمة')),
             subtitle: Text(context.tr(
-              'Keeps tiny yellow sticky notes floating over your home screen',
-              'يُبقي الأوراق الصفراء الصغيرة عائمة على الشاشة الرئيسية',
+              'Keeps tiny yellow sticky notes floating on your screen',
+              'يُبقي الأوراق الصفراء الصغيرة عائمة على الشاشة',
             )),
             onChanged: (val) async {
               if (val && !_overlayGranted) {
@@ -260,20 +243,6 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
                 return;
               }
               await NativeStickyNoteChannel.updateSettings(serviceEnabled: val);
-              _refreshAll();
-            },
-          ),
-          SwitchListTile(
-            value: _edgeTriggerEnabled,
-            title: Text(context.tr('Edge Triple-Tap Handle (Safe from Lock)',
-                'شريط الحافة للضغط 3 مرات (بدون قفل الشاشة)')),
-            subtitle: Text(context.tr(
-              'Slim translucent bar on the side edge: tap 3 times to capture without triggering Double-Tap to Lock',
-              'شريط شبه شفاف على طرف الشاشة: اضغط عليه 3 مرات للتسجيل دون تفعيل قفل الشاشة بالضغطتين',
-            )),
-            onChanged: (val) async {
-              await NativeStickyNoteChannel.updateSettings(
-                  edgeTriggerEnabled: val);
               _refreshAll();
             },
           ),
@@ -288,34 +257,6 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
             onChanged: (val) async {
               await NativeStickyNoteChannel.updateSettings(
                   notifActionEnabled: val);
-              _refreshAll();
-            },
-          ),
-          SwitchListTile(
-            value: _tripleTapEnabled,
-            title: Text(context.tr(
-                'Screen-Wide Triple-Tap (Accessibility)',
-                'الضغط 3 مرات على الشاشة (Accessibility)')),
-            subtitle: Text(context.tr(
-              'Turn off if your phone uses Double-Tap to Lock on empty home space',
-              'أوقفه إذا كان هاتفك يستخدم الضغط مرتين لقفل الشاشة',
-            )),
-            onChanged: (val) async {
-              await NativeStickyNoteChannel.updateSettings(
-                  tripleTapEnabled: val);
-              _refreshAll();
-            },
-          ),
-          SwitchListTile(
-            value: _homeScreenOnly,
-            title: Text(context.tr(
-                'First Home Screen Only', 'على الشاشة الرئيسية فقط')),
-            subtitle: Text(context.tr(
-              'Hide mini icons when inside other apps',
-              'إخفاء الأيقونات الصغيرة تلقائياً عند فتح التطبيقات الأخرى',
-            )),
-            onChanged: (val) async {
-              await NativeStickyNoteChannel.updateSettings(homeScreenOnly: val);
               _refreshAll();
             },
           ),

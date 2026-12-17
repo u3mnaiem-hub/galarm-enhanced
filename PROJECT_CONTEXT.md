@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-18 (local):** Replaced widget center pill with yellow `Sticky Note` button (`widget_u3m_alarm.xml`, `widget_u3m_alarm_glass.xml`), removed triple-tap Accessibility & edge handle, raised `StickyNoteCaptureActivity` to top (`SOFT_INPUT_ADJUST_RESIZE`), and replaced top Settings icon with a dedicated Sticky Notes card in `settings_tab.dart` (`help_screen.dart`).
 - **2026-12-17 (local):** Added `StickyNoteEdgeHandleView` (side-edge triple-tap trigger that avoids launcher Double-Tap-to-Lock) + Notification Quick Capture action & `StickyNoteTileService` Quick Settings tile, each independently toggleable in `StickyNotesScreen` (`StickyNoteStore`, `StickyNoteOverlayService`, `StickyNoteChannel`).
 - **2026-12-17 (local):** Integrated **Sticky Note** feature into U3m Alarm (`stickynote/` native overlay service, triple-tap `StickyNoteAccessibilityService`, `StickyNoteCaptureActivity`, `StickyNoteFullActivity` with top-left `X` dismiss, `StickyNotesScreen` control center, Settings bar icon, and Help guide section) without altering core alarm flows.
 - **2026-12-17 (local):** Increased Day glass border +30% (`4.6px`/`2.6px`), green/grey card `Switch`, white shadowed Night card title, ping-pong filter auto-scroll + Settings toggle (`filterAutoScrollEnabledProvider`), and centered 5x-blinking title + toggleable glass cards in `AlarmEditorScreen` (`glassEditorEnabledProvider`).

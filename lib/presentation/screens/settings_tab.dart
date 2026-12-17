@@ -991,15 +991,6 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.sticky_note_2_rounded),
-            tooltip: context.tr('Sticky Note Control', 'لوحة تحكم Sticky Note'),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const StickyNotesScreen()),
-              );
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.help_outline_rounded),
             tooltip: context.tr('Help & Features Guide', 'المساعدة ودليل المميزات'),
             onPressed: () {
@@ -1015,6 +1006,56 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         ListView(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
         children: [
+          // Sticky Notes Control Center Card
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+            child: Card(
+              elevation: 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: Colors.amber.withOpacity(0.45),
+                  width: 1.2,
+                ),
+              ),
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withOpacity(0.22),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.sticky_note_2_rounded,
+                    color: Color(0xFFD97706),
+                    size: 24,
+                  ),
+                ),
+                title: Text(
+                  context.tr(
+                      'Sticky Notes Settings', 'إعدادات الملاحظات السريعة Sticky Note'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Manage floating yellow notes, permissions & restore closed notes',
+                    'إدارة الأوراق الصفراء العائمة والصلاحيات وإعادة إظهار الملاحظات المغلقة',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const StickyNotesScreen()),
+                  );
+                },
+              ),
+            ),
+          ),
           // 1. Account & Vacation Mode (collapsed by default)
           _buildSettingsAccordion(
             context: context,

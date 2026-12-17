@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
@@ -50,12 +51,24 @@ class StickyNoteCaptureActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.argb(155, 10, 15, 28))
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setPadding(dp(18), dp(36), dp(18), dp(16))
             setOnClickListener { finish() }
+        }
+
+        val scrollWrapper = ScrollView(this).apply {
+            isFillViewport = false
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
         }
 
         val cardBg = GradientDrawable().apply {
@@ -67,13 +80,12 @@ class StickyNoteCaptureActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             isClickable = true
             isFocusable = true
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
 
@@ -96,8 +108,8 @@ class StickyNoteCaptureActivity : Activity() {
             setHintTextColor(Color.parseColor("#8B7A2B"))
             setTextColor(Color.parseColor("#292200"))
             textSize = 16f
-            minLines = 4
-            maxLines = 7
+            minLines = 3
+            maxLines = 5
             gravity = Gravity.TOP or Gravity.END
             background = inputBg
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -154,7 +166,8 @@ class StickyNoteCaptureActivity : Activity() {
         card.addView(statusLabel)
         card.addView(micButton)
         card.addView(saveButton)
-        root.addView(card)
+        scrollWrapper.addView(card)
+        root.addView(scrollWrapper)
         setContentView(root)
         noteInput.requestFocus()
     }
