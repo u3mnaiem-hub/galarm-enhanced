@@ -161,6 +161,26 @@ class HelpScreen extends ConsumerWidget {
           'لضمان الرنين دائماً فوق القفل على سامسونج وشاومي وأوبو وهواوي: فعّل «إشعارات ملء الشاشة» و«الظهور فوق التطبيقات» واجعل البطارية «غير مقيد».',
         ],
       ),
+      _HelpSectionData(
+        icon: Icons.sticky_note_2_rounded,
+        color: Colors.amber.shade700,
+        titleEn: 'Sticky Note (Floating Mini Notes & Triple-Tap)',
+        titleAr: 'الملاحظات السريعة Sticky Note (الأيقونة العائمة والضغط 3 مرات)',
+        bulletsEn: const [
+          'Open Settings -> Sticky Note icon (top bar) to enable Overlay, Microphone, and Accessibility permissions.',
+          'Triple-tap on your phone home screen to open the Quick Capture popup for typing or recording a voice note.',
+          'After saving, the capture window closes automatically and places a tiny tilted yellow sticky note (1/4 icon size, Scotch tape, folded corner, no text) floating over your home screen.',
+          'Drag the mini sticky note anywhere, or tap it to open the full U3m Alarm-style yellow sticky note with text and voice playback.',
+          'Tap the red X at the top-left of the full yellow note to close and remove it completely from the screen; restore hidden notes anytime from Sticky Note Control.',
+        ],
+        bulletsAr: const [
+          'افتح الإعدادات ثم اضغط أيقونة Sticky Note في الشريط العلوي لتفعيل صلاحيات الظهور فوق التطبيقات والميكروفون وإمكانية الوصول.',
+          'اضغط 3 مرات متتالية على الشاشة الرئيسية للهاتف لفتح نافذة تسجيل الفكرة السريعة (كتابة أو تسجيل صوتي).',
+          'بعد الحفظ تُغلق نافذة التسجيل تلقائياً وتظهر ورقة صفراء صغيرة جداً (ربع حجم الأيقونة، مائلة لليسار، بسولوتيب علوي وطيّة سفلية، بدون نص) عائمة فوق الشاشة الرئيسية.',
+          'اسحب الورقة الصغيرة لأي مكان أو اضغط عليها لفتح الملاحظة الكاملة بنفس تصميم الورقة الصفراء لإشعار منبه U3m Alarm مع تشغيل الصوت.',
+          'الضغط على علامة X الحمراء أعلى شمال الورقة الصفراء يغلقها ويمسحها تماماً من على الشاشة، ولا يمكن إظهارها ثانيةً إلا من لوحة تحكم Sticky Note.',
+        ],
+      ),
     ];
 
     return Scaffold(

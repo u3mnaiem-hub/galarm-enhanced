@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeTouchInteractionStart|typeViewClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="false"
+    android:description="U3m Sticky Note: يتيح فتح شاشة الملاحظة السريعة عند الضغط 3 مرات على الشاشة الرئيسية وعرض الملاحظات العائمة."
+    android:notificationTimeout="50" />

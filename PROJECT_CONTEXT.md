@@ -9,7 +9,7 @@
 - **Frontend:** Flutter `3.24.0` (Dart `>=3.3.0 <4.0.0`), Riverpod (`flutter_riverpod`), `intl` / `flutter_localizations`, `audioplayers`.
 - **Local DB & Prefs:** Drift (`drift`, `sqlite3_flutter_libs`) SQLite (`app_database.dart`) + `shared_preferences`.
 - **Backend / Cloud:** Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_storage`, `firebase_messaging`) + `functions/`.
-- **Native Android (Kotlin):** `AlarmManager` exact/alarmClock scheduling, `AlarmRingingService`, `AlarmActivity`, `TextToSpeech` + `SpeechRecognizer`, optional Vosk offline Arabic model, `AppWidgetProvider`.
+- **Native Android (Kotlin):** `AlarmManager` exact/alarmClock scheduling, `AlarmRingingService`, `AlarmActivity`, `TextToSpeech` + `SpeechRecognizer`, optional Vosk offline Arabic model, `AppWidgetProvider`, `stickynote/` (`StickyNoteOverlayService`, `StickyNoteAccessibilityService`, `StickyNoteCaptureActivity`, `StickyNoteFullActivity`).
 - **CI/CD:** GitHub Actions (`.github/workflows/flutter-ci.yml`) building `android-arm,android-arm64` APK + publishing GitHub Releases + Telegram delivery.
 
 ## 3. Project Structure
@@ -26,7 +26,7 @@
   - `prayer_times_calculator.dart` & `hijri_helper.dart`: Egypt governorates prayer times + Hijri calendar conversion.
 - `lib/data/local/app_database.dart`: Drift tables (`AlarmsTable`, `BuddiesTable`, `GroupsTable`, `NotificationsTable`, etc.).
 - `lib/data/repositories/alarm_repository.dart`: CRUD, native sync, prayer refresh, vacation mode, JSON backup/restore, Firestore sync.
-- `lib/data/platform/`: `native_alarm_channel.dart` & `native_voice_channel.dart` — MethodChannel/EventChannel bridges.
+- `lib/data/platform/`: `native_alarm_channel.dart`, `native_voice_channel.dart`, `native_sticky_note_channel.dart` — MethodChannel/EventChannel bridges.
 - `lib/data/remote/`: `firestore_service.dart`, `fcm_alarm_service.dart` — shared alarms, chat, status events, push alerts.
 - `lib/presentation/providers/app_providers.dart`: Riverpod providers (`alarmsStreamProvider`, theme, style, locale, voice, vacation).
 - `lib/presentation/theme/app_theme.dart`: `AppColorTheme` (24 themes: 18 light/pastel + 6 rich), `AppThemeStyle` (`solid`, `gradientLinear`, `gradientDiagonal`), `U3mGradientTheme`.
@@ -36,7 +36,7 @@
   - `alarm_editor_screen.dart`: Create/edit alarm, doubled date/clock pickers, bilingual weekday chips, `CUSTOM / تخصيص` repeat, wake challenges, checklists.
   - `custom_repeat_screen.dart`: Preset & custom-interval repeat selector + weekday exclusion chips.
   - `buddies_screen.dart`, `groups_screen.dart`, `contacts_groups_tab.dart`: Buddy/group management and contact picker.
-  - `notifications_tab.dart`, `alarm_chat_screen.dart`, `alarm_history_screen.dart`, `calendar_alarms_screen.dart`, `help_screen.dart`.
+  - `notifications_tab.dart`, `alarm_chat_screen.dart`, `alarm_history_screen.dart`, `calendar_alarms_screen.dart`, `help_screen.dart`, `sticky_notes_screen.dart`.
   - `settings_tab.dart`: 7 collapsed-by-default accordion sections + standalone About App card (`u3mnaiem@gmail.com`).
   - `onboarding_screen.dart` & `phone_auth_screen.dart`: First-run onboarding and Firebase phone auth.
 - `lib/presentation/widgets/voice_assistant_sheet.dart`: Live STT, transcript UI, `speakAndWait` confirmation, text fallback.
@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2026-12-17 (local):** Integrated **Sticky Note** feature into U3m Alarm (`stickynote/` native overlay service, triple-tap `StickyNoteAccessibilityService`, `StickyNoteCaptureActivity`, `StickyNoteFullActivity` with top-left `X` dismiss, `StickyNotesScreen` control center, Settings bar icon, and Help guide section) without altering core alarm flows.
 - **2026-12-17 (local):** Increased Day glass border +30% (`4.6px`/`2.6px`), green/grey card `Switch`, white shadowed Night card title, ping-pong filter auto-scroll + Settings toggle (`filterAutoScrollEnabledProvider`), and centered 5x-blinking title + toggleable glass cards in `AlarmEditorScreen` (`glassEditorEnabledProvider`).
 - **2026-12-17 (local):** Doubled Clear Glossy 3D Glass effect (`3.5px` chrome bevel, `2.0px` inner crystal edge, stronger specular reflections & drop shadows) and set dark-mode glass card text to black (`app_theme.dart`, `alarms_tab.dart`).
 - **2026-12-17 (local):** Switched `U3mAlarmGlassCard` to Clear Glossy 3D Glass (removed `BackdropFilter` for 60fps, added `RepaintBoundary`, `20.0` radius, `2.0px` outer metallic bevel + `1.0px` inner crystal edge + specular highlight + exact Light/Dark JSON tokens) (`app_theme.dart`, `alarms_tab.dart`, `home_shell.dart`).

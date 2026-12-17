@@ -18,6 +18,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import 'help_screen.dart';
 import 'phone_auth_screen.dart';
+import 'sticky_notes_screen.dart';
 
 class SettingsTab extends ConsumerStatefulWidget {
   const SettingsTab({super.key});
@@ -987,6 +988,15 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   _openSections.addAll(_allSectionKeys);
                 }
               });
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.sticky_note_2_rounded),
+            tooltip: context.tr('Sticky Note Control', 'لوحة تحكم Sticky Note'),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const StickyNotesScreen()),
+              );
             },
           ),
           IconButton(

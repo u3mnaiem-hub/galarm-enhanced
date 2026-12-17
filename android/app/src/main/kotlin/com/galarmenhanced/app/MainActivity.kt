@@ -30,6 +30,7 @@ import com.galarmenhanced.app.alarm.AlarmRingingService
 import com.galarmenhanced.app.alarm.PreAlarmReceiver
 import com.galarmenhanced.app.alarm.SharedAlarmSyncReceiver
 import com.galarmenhanced.app.alarm.U3mAlarmWidgetProvider
+import com.galarmenhanced.app.stickynote.StickyNoteChannel
 import com.galarmenhanced.app.voice.VoiceAssistantChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -40,6 +41,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val channelName = "com.galarmenhanced/alarm"
     private var voiceChannel: VoiceAssistantChannel? = null
+    private var stickyNoteChannel: StickyNoteChannel? = null
     private var pendingBackupContent: String? = null
     private var pendingBackupResult: MethodChannel.Result? = null
     private var pendingOpenVoiceFromWidget: Boolean = false
@@ -137,6 +139,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voiceChannel = VoiceAssistantChannel(this).also { it.register(flutterEngine) }
+        stickyNoteChannel = StickyNoteChannel(this).also { it.register(flutterEngine) }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
@@ -547,6 +550,8 @@ class MainActivity : FlutterActivity() {
         stopVoiceMemoRecord()
         voiceChannel?.dispose()
         voiceChannel = null
+        stickyNoteChannel?.dispose()
+        stickyNoteChannel = null
         super.onDestroy()
     }
 
