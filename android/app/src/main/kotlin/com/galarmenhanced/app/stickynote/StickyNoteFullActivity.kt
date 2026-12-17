@@ -129,7 +129,8 @@ class StickyNoteFullActivity : Activity() {
         scrollView.addView(noteTextView)
         textOverlay.addView(scrollView)
 
-        if (!note.audioPath.isNullOrBlank()) {
+        val audioPath = note.audioPath
+        if (!audioPath.isNullOrBlank()) {
             val btnBg = GradientDrawable().apply {
                 setColor(Color.argb(180, 255, 255, 255))
                 cornerRadius = dp(20).toFloat()
@@ -145,7 +146,7 @@ class StickyNoteFullActivity : Activity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { setMargins(0, dp(10), 0, dp(6)) }
-                setOnClickListener { toggleAudio(note.audioPath) }
+                setOnClickListener { toggleAudio(audioPath) }
             }
             audioBtn = btn
             textOverlay.addView(btn)
