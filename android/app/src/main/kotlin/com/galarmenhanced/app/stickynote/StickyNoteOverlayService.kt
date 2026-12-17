@@ -48,7 +48,7 @@ class StickyNoteOverlayService : Service() {
     }
 
     private lateinit var windowManager: WindowManager
-    private val activeViews = mutableMapOf<String, Pair<View, WindowManager.LayoutParams>>()
+    private val activeViews = mutableMapOf<String, Triple<View, WindowManager.LayoutParams, String>>()
 
     override fun onCreate() {
         super.onCreate()
@@ -134,11 +134,13 @@ class StickyNoteOverlayService : Service() {
         }
 
         val visibleNotes = StickyNoteStore.getNotes(this).filter { it.isVisibleOnScreen }
-        val visibleIds = visibleNotes.map { it.id }.toSet()
-
-        val toRemove = activeViews.keys.filter { it !in visibleIds }
+        val toRemove = activeViews.keys.filter { id ->
+            val note = visibleNotes.firstOrNull { it.id == id }
+            if (note == null) true
+            else activeViews[id]?.third != StickyNoteStore.getEffectiveColorKey(this, note)
+        }
         for (id in toRemove) {
-            activeViews.remove(id)?.let { (view, _) ->
+            activeViews.remove(id)?.let { (view, _, _) ->
                 runCatching { windowManager.removeView(view) }
             }
         }
@@ -152,7 +154,8 @@ class StickyNoteOverlayService : Service() {
 
         for (note in visibleNotes) {
             if (activeViews.containsKey(note.id)) continue
-            val miniView = StickyNoteMiniView(this)
+            val effectiveColor = StickyNoteStore.getEffectiveColorKey(this, note)
+            val miniView = StickyNoteMiniView(this, effectiveColor)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -169,7 +172,7 @@ class StickyNoteOverlayService : Service() {
             attachTouchAndDrag(miniView, note.id, params)
             runCatching {
                 windowManager.addView(miniView, params)
-                activeViews[note.id] = miniView to params
+                activeViews[note.id] = Triple(miniView, params, effectiveColor)
             }
         }
     }
@@ -228,8 +231,8 @@ class StickyNoteOverlayService : Service() {
     }
 
     private fun removeAllOverlays() {
-        for ((_, pair) in activeViews) {
-            runCatching { windowManager.removeView(pair.first) }
+        for ((_, triple) in activeViews) {
+            runCatching { windowManager.removeView(triple.first) }
         }
         activeViews.clear()
     }

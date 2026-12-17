@@ -52,12 +52,30 @@ class StickyNoteFullActivity : Activity() {
             setOnClickListener { finish() }
         }
 
+        val effectiveColor = StickyNoteStore.getEffectiveColorKey(this, note)
+
         val noteWrapper = FrameLayout(this).apply {
             isClickable = true
             isFocusable = true
+            if (effectiveColor != "yellow") {
+                rotation = -1.5f
+                val bgColors = when (effectiveColor) {
+                    "red" -> Pair(Color.parseColor("#FF7A7A"), Color.parseColor("#E04F4F"))
+                    "light_blue" -> Pair(Color.parseColor("#7DD3FC"), Color.parseColor("#38BDF8"))
+                    "green" -> Pair(Color.parseColor("#86EFAC"), Color.parseColor("#4ADE80"))
+                    "pink" -> Pair(Color.parseColor("#F9A8D4"), Color.parseColor("#F472B6"))
+                    else -> Pair(Color.parseColor("#FFE854"), Color.parseColor("#F4C20D"))
+                }
+                background = GradientDrawable().apply {
+                    setColor(bgColors.first)
+                    cornerRadius = dp(6).toFloat()
+                    setStroke(dp(2), bgColors.second)
+                }
+                elevation = dp(10).toFloat()
+            }
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                if (effectiveColor == "yellow") ViewGroup.LayoutParams.WRAP_CONTENT else dp(310),
                 Gravity.CENTER
             )
         }
@@ -66,6 +84,7 @@ class StickyNoteFullActivity : Activity() {
             setImageResource(R.drawable.sticky_note_bg)
             adjustViewBounds = true
             scaleType = ImageView.ScaleType.FIT_CENTER
+            visibility = if (effectiveColor == "yellow") android.view.View.VISIBLE else android.view.View.GONE
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -101,7 +120,7 @@ class StickyNoteFullActivity : Activity() {
         val textOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            rotation = -1.5f
+            rotation = if (effectiveColor == "yellow") -1.5f else 0f
             setPadding(dp(34), dp(62), dp(34), dp(46))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,

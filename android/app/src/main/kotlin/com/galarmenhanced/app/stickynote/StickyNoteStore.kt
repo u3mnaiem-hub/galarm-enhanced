@@ -11,6 +11,7 @@ data class StickyNoteItem(
     val id: String,
     val text: String,
     val audioPath: String?,
+    val colorKey: String,
     val isVisibleOnScreen: Boolean,
     val posX: Float,
     val posY: Float,
@@ -21,6 +22,7 @@ data class StickyNoteItem(
         put("id", id)
         put("text", text)
         put("audioPath", audioPath ?: JSONObject.NULL)
+        put("colorKey", colorKey)
         put("isVisibleOnScreen", isVisibleOnScreen)
         put("posX", posX.toDouble())
         put("posY", posY.toDouble())
@@ -32,6 +34,7 @@ data class StickyNoteItem(
         "id" to id,
         "text" to text,
         "audioPath" to audioPath,
+        "colorKey" to colorKey,
         "isVisibleOnScreen" to isVisibleOnScreen,
         "posX" to posX.toDouble(),
         "posY" to posY.toDouble(),
@@ -40,6 +43,8 @@ data class StickyNoteItem(
     )
 
     companion object {
+        val RANDOM_COLORS = listOf("red", "light_blue", "green", "pink")
+
         fun fromJson(obj: JSONObject): StickyNoteItem {
             val rawAudio = obj.opt("audioPath")
             val audio = if (rawAudio == null || rawAudio == JSONObject.NULL) null else rawAudio.toString()
@@ -47,6 +52,7 @@ data class StickyNoteItem(
                 id = obj.optString("id", UUID.randomUUID().toString()),
                 text = obj.optString("text", ""),
                 audioPath = audio?.takeIf { it.isNotBlank() },
+                colorKey = obj.optString("colorKey", "yellow").ifBlank { "yellow" },
                 isVisibleOnScreen = obj.optBoolean("isVisibleOnScreen", true),
                 posX = obj.optDouble("posX", 80.0).toFloat(),
                 posY = obj.optDouble("posY", 280.0).toFloat(),
@@ -60,12 +66,9 @@ data class StickyNoteItem(
 object StickyNoteStore {
     private const val PREFS_NAME = "u3m_sticky_notes_prefs"
     private const val KEY_NOTES = "notes_json"
-    private const val KEY_TRIPLE_TAP = "triple_tap_enabled"
     private const val KEY_SERVICE_ENABLED = "service_enabled"
-    private const val KEY_HOME_ONLY = "home_screen_only"
-    private const val KEY_EDGE_TRIGGER = "edge_trigger_enabled"
     private const val KEY_NOTIF_ACTION = "notif_action_enabled"
-    private const val KEY_EDGE_Y = "edge_handle_y"
+    private const val KEY_COLOR_MODE = "color_mode" // "yellow" | "random"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -100,10 +103,16 @@ object StickyNoteStore {
         val x = (28f + (visibleCount % 4) * 44f) * density
         val y = (160f + (visibleCount / 4) * 44f) * density
         val now = System.currentTimeMillis()
+        val colorKey = if (getColorMode(context) == "random") {
+            StickyNoteItem.RANDOM_COLORS.random()
+        } else {
+            "yellow"
+        }
         val item = StickyNoteItem(
             id = "${now}_${UUID.randomUUID().toString().take(6)}",
             text = text,
             audioPath = audioPath,
+            colorKey = colorKey,
             isVisibleOnScreen = true,
             posX = x,
             posY = y,
@@ -118,6 +127,20 @@ object StickyNoteStore {
     @Synchronized
     fun getNoteById(context: Context, id: String): StickyNoteItem? =
         getNotes(context).firstOrNull { it.id == id }
+
+    fun getEffectiveColorKey(context: Context, note: StickyNoteItem): String {
+        if (getColorMode(context) != "random") return "yellow"
+        return if (note.colorKey in StickyNoteItem.RANDOM_COLORS) {
+            note.colorKey
+        } else {
+            val assigned = StickyNoteItem.RANDOM_COLORS.random()
+            val updated = getNotes(context).map {
+                if (it.id == note.id) it.copy(colorKey = assigned) else it
+            }
+            saveNotes(context, updated)
+            assigned
+        }
+    }
 
     @Synchronized
     fun updatePosition(context: Context, id: String, x: Float, y: Float) {
@@ -147,32 +170,11 @@ object StickyNoteStore {
         saveNotes(context, current.filterNot { it.id == id })
     }
 
-    fun isTripleTapEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_TRIPLE_TAP, true)
-
-    fun setTripleTapEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_TRIPLE_TAP, enabled).apply()
-    }
-
     fun isServiceEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SERVICE_ENABLED, false)
 
     fun setServiceEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SERVICE_ENABLED, enabled).apply()
-    }
-
-    fun isHomeScreenOnly(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_HOME_ONLY, true)
-
-    fun setHomeScreenOnly(context: Context, homeOnly: Boolean) {
-        prefs(context).edit().putBoolean(KEY_HOME_ONLY, homeOnly).apply()
-    }
-
-    fun isEdgeTriggerEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_EDGE_TRIGGER, true)
-
-    fun setEdgeTriggerEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_EDGE_TRIGGER, enabled).apply()
     }
 
     fun isNotifActionEnabled(context: Context): Boolean =
@@ -182,10 +184,11 @@ object StickyNoteStore {
         prefs(context).edit().putBoolean(KEY_NOTIF_ACTION, enabled).apply()
     }
 
-    fun getEdgeHandleY(context: Context): Int =
-        prefs(context).getInt(KEY_EDGE_Y, 420)
+    fun getColorMode(context: Context): String =
+        prefs(context).getString(KEY_COLOR_MODE, "yellow") ?: "yellow"
 
-    fun setEdgeHandleY(context: Context, y: Int) {
-        prefs(context).edit().putInt(KEY_EDGE_Y, y).apply()
+    fun setColorMode(context: Context, mode: String) {
+        val safe = if (mode == "random") "random" else "yellow"
+        prefs(context).edit().putString(KEY_COLOR_MODE, safe).apply()
     }
 }

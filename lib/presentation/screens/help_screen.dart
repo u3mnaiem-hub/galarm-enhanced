@@ -172,6 +172,7 @@ class HelpScreen extends ConsumerWidget {
           'The capture window opens at the top of the screen so the keyboard never covers the Voice Record or Save buttons.',
           'After saving, the capture window closes automatically and places a tiny tilted yellow sticky note (1/4 icon size, Scotch tape, folded corner, no text) floating on your screen.',
           'Drag the mini sticky note anywhere, or tap it to open the full U3m Alarm-style yellow sticky note; tap the red X at the top-left to remove it from the screen (restorable anytime from Sticky Notes Settings).',
+          'Choose Sticky Note colors in Sticky Notes Settings: Yellow only or random (Red, Light Blue, Green, Pink).',
         ],
         pointsAr: const [
           'افتح الإعدادات ثم اختر مستطيل «إعدادات الملاحظات السريعة Sticky Note» لتفعيل صلاحيتي الظهور فوق التطبيقات والميكروفون.',
@@ -179,6 +180,7 @@ class HelpScreen extends ConsumerWidget {
           'تظهر نافذة التسجيل في أعلى الشاشة حتى لا تغطي لوحة المفاتيح على أزرار التسجيل الصوتي والحفظ.',
           'بعد الحفظ تُغلق نافذة التسجيل تلقائياً وتظهر ورقة صفراء صغيرة جداً (ربع حجم الأيقونة، مائلة لليسار، بسولوتيب علوي وطيّة سفلية، بدون نص) عائمة على الشاشة.',
           'اسحب الورقة الصغيرة لأي مكان أو اضغط عليها لفتح الملاحظة الكاملة بنفس تصميم الورقة الصفراء لإشعار منبه U3m Alarm؛ والضغط على علامة X الحمراء أعلى الشمال يمسحها من الشاشة (وتسترجعها من إعدادات Sticky Note فقط).',
+          'يمكنك التحكم في ألوان الملاحظات من إعدادات Sticky Note: إما صفراء فقط أو لون عشوائي (أحمر، أزرق فاتح، أخضر، بمبي).',
         ],
       ),
     ];

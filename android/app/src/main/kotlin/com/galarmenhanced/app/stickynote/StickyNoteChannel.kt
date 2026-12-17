@@ -88,6 +88,7 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                     mapOf(
                         "serviceEnabled" to StickyNoteStore.isServiceEnabled(activity),
                         "notifActionEnabled" to StickyNoteStore.isNotifActionEnabled(activity),
+                        "colorMode" to StickyNoteStore.getColorMode(activity),
                     )
                 )
             }
@@ -102,6 +103,12 @@ class StickyNoteChannel(private val activity: Activity) : MethodChannel.MethodCa
                 }
                 call.argument<Boolean>("notifActionEnabled")?.let {
                     StickyNoteStore.setNotifActionEnabled(activity, it)
+                    if (StickyNoteStore.isServiceEnabled(activity)) {
+                        StickyNoteOverlayService.startOrRefresh(activity)
+                    }
+                }
+                call.argument<String>("colorMode")?.let { mode ->
+                    StickyNoteStore.setColorMode(activity, mode)
                     if (StickyNoteStore.isServiceEnabled(activity)) {
                         StickyNoteOverlayService.startOrRefresh(activity)
                     }

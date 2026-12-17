@@ -4,6 +4,7 @@ class NativeStickyNoteItem {
   final String id;
   final String text;
   final String? audioPath;
+  final String colorKey;
   final bool isVisibleOnScreen;
   final double posX;
   final double posY;
@@ -14,6 +15,7 @@ class NativeStickyNoteItem {
     required this.id,
     required this.text,
     this.audioPath,
+    this.colorKey = 'yellow',
     required this.isVisibleOnScreen,
     required this.posX,
     required this.posY,
@@ -26,6 +28,7 @@ class NativeStickyNoteItem {
       id: map['id']?.toString() ?? '',
       text: map['text']?.toString() ?? '',
       audioPath: map['audioPath']?.toString(),
+      colorKey: map['colorKey']?.toString() ?? 'yellow',
       isVisibleOnScreen: map['isVisibleOnScreen'] == true,
       posX: (map['posX'] as num?)?.toDouble() ?? 80,
       posY: (map['posY'] as num?)?.toDouble() ?? 280,
@@ -67,22 +70,25 @@ class NativeStickyNoteChannel {
     await _channel.invokeMethod('openFullNote', {'id': id});
   }
 
-  static Future<Map<String, bool>> getSettings() async {
+  static Future<Map<String, dynamic>> getSettings() async {
     final raw =
         await _channel.invokeMethod<Map<dynamic, dynamic>>('getSettings');
     return {
       'serviceEnabled': raw?['serviceEnabled'] == true,
       'notifActionEnabled': raw?['notifActionEnabled'] != false,
+      'colorMode': raw?['colorMode']?.toString() ?? 'yellow',
     };
   }
 
   static Future<void> updateSettings({
     bool? serviceEnabled,
     bool? notifActionEnabled,
+    String? colorMode,
   }) async {
     await _channel.invokeMethod('updateSettings', {
       if (serviceEnabled != null) 'serviceEnabled': serviceEnabled,
       if (notifActionEnabled != null) 'notifActionEnabled': notifActionEnabled,
+      if (colorMode != null) 'colorMode': colorMode,
     });
   }
 

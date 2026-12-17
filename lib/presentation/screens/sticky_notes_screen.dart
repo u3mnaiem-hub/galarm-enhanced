@@ -17,6 +17,7 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
   List<NativeStickyNoteItem> _notes = const [];
   bool _serviceEnabled = false;
   bool _notifActionEnabled = true;
+  String _colorMode = 'yellow';
   bool _overlayGranted = false;
   bool _micGranted = false;
   String _filter = 'all'; // 'all' | 'visible' | 'hidden'
@@ -51,12 +52,13 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
       ]);
       if (!mounted) return;
       final notes = results[0] as List<NativeStickyNoteItem>;
-      final settings = results[1] as Map<String, bool>;
+      final settings = results[1] as Map<String, dynamic>;
       final perms = results[2] as Map<String, bool>;
       setState(() {
         _notes = notes;
-        _serviceEnabled = settings['serviceEnabled'] ?? false;
-        _notifActionEnabled = settings['notifActionEnabled'] ?? true;
+        _serviceEnabled = settings['serviceEnabled'] == true;
+        _notifActionEnabled = settings['notifActionEnabled'] != false;
+        _colorMode = settings['colorMode']?.toString() ?? 'yellow';
         _overlayGranted = perms['overlayGranted'] ?? false;
         _micGranted = perms['micGranted'] ?? false;
         _loading = false;
@@ -259,6 +261,55 @@ class _StickyNotesScreenState extends State<StickyNotesScreen>
                   notifActionEnabled: val);
               _refreshAll();
             },
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('Sticky Note Colors', 'ألوان الملاحظات (Sticky Note)'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      avatar: const CircleAvatar(
+                        backgroundColor: Color(0xFFFFE854),
+                        radius: 8,
+                      ),
+                      label: Text(context.tr('Yellow Only', 'صفراء فقط')),
+                      selected: _colorMode == 'yellow',
+                      onSelected: (_) async {
+                        await NativeStickyNoteChannel.updateSettings(
+                            colorMode: 'yellow');
+                        _refreshAll();
+                      },
+                    ),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.palette_rounded, size: 17),
+                      label: Text(context.tr(
+                        'Random (Red, Light Blue, Green, Pink)',
+                        'لون عشوائي (أحمر • أزرق فاتح • أخضر • بمبي)',
+                      )),
+                      selected: _colorMode == 'random',
+                      onSelected: (_) async {
+                        await NativeStickyNoteChannel.updateSettings(
+                            colorMode: 'random');
+                        _refreshAll();
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
