@@ -161,6 +161,23 @@ object StickyNoteStore {
     }
 
     @Synchronized
+    fun updateNoteText(context: Context, id: String, newText: String): StickyNoteItem? {
+        val now = System.currentTimeMillis()
+        var updatedItem: StickyNoteItem? = null
+        val updated = getNotes(context).map {
+            if (it.id == id) {
+                val copy = it.copy(text = newText, updatedAt = now)
+                updatedItem = copy
+                copy
+            } else {
+                it
+            }
+        }
+        saveNotes(context, updated)
+        return updatedItem
+    }
+
+    @Synchronized
     fun deleteNote(context: Context, id: String) {
         val current = getNotes(context)
         val target = current.firstOrNull { it.id == id }

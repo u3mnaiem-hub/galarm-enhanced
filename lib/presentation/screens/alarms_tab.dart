@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/platform/native_sticky_note_channel.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/services/recurrence_calculator.dart';
 import '../providers/app_providers.dart';
@@ -610,16 +611,55 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         ],
                       ),
                       const SizedBox(height: 2),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
-                        padding: EdgeInsets.zero,
-                        tooltip: context.tr('Toggle Dark Mode', 'الوضع الليلي / النهاري'),
-                        onPressed: _toggleQuickDarkMode,
-                        icon: Icon(
-                          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                          size: 20,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                            tooltip: context.tr('New Sticky Note', 'ملاحظة سريعة Sticky Note'),
+                            onPressed: () {
+                              NativeStickyNoteChannel.openCapture();
+                            },
+                            icon: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFE854),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFFC8A50A),
+                                  width: 1,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x33000000),
+                                    blurRadius: 2,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.sticky_note_2_rounded,
+                                size: 14,
+                                color: Color(0xFF4A3A00),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                            tooltip: context.tr('Toggle Dark Mode', 'الوضع الليلي / النهاري'),
+                            onPressed: _toggleQuickDarkMode,
+                            icon: Icon(
+                              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                              size: 20,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
