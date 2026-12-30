@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/platform/native_voice_channel.dart';
 import '../../domain/entities/alarm.dart';
+import '../../domain/entities/saved_place.dart';
 import '../../domain/services/voice_alarm_parser.dart';
 import '../../domain/services/voice_engine_selector.dart';
 import '../../l10n/tr.dart';
@@ -584,6 +585,17 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
       tzId = await FlutterTimezone.getLocalTimezone();
     } catch (_) {}
 
+    final savedPlaces = await SavedPlacesService.loadPlaces();
+    final combinedText = '${_draftTitle ?? ''} $_fullLiveTranscript';
+    final matchedPlace = SavedPlacesService.findMatchingPlace(
+      combinedText,
+      savedPlaces,
+    );
+    final isArrivalOnly = matchedPlace != null &&
+        RegExp(r'(لما\s*اوصل|لما\s*أوصل|اول\s*ما\s*اوصل|عندما\s*أصل|when\s+i\s+arrive|on\s+arrival)',
+                caseSensitive: false)
+            .hasMatch(combinedText);
+
     final alarm = Alarm(
       id: const Uuid().v4(),
       ownerId: ref.read(currentUserIdProvider),
@@ -593,6 +605,20 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
       startAtUtc: dt.toUtc(),
       creatorTimezoneId: tzId,
       repeatRule: _draftRepeat,
+      snoozeConfig: matchedPlace == null
+          ? const SnoozeConfig()
+          : SnoozeConfig(
+              useDate: !isArrivalOnly,
+              useTime: !isArrivalOnly,
+              useLocation: true,
+              locationPlaceId: matchedPlace.id,
+              locationPlaceName: matchedPlace.name,
+              locationLat: matchedPlace.lat,
+              locationLng: matchedPlace.lng,
+              locationRadiusMeters: matchedPlace.radiusMeters,
+              locationDelayMinutes: 25,
+              locationTimeoutMinutes: 60,
+            ),
       ringtoneUri: ref.read(defaultRingtoneUriProvider),
       type: _draftType,
       updatedAtUtc: DateTime.now().toUtc(),
@@ -601,7 +627,11 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
     await ref.read(alarmRepositoryProvider).saveAlarm(alarm);
 
     final timeStr = VoiceAlarmParser.formatTimeArabic(dt);
-    final reply = 'تم حفظ المنبه: "${alarm.title}" الساعة $timeStr';
+    final reply = matchedPlace == null
+        ? 'تم حفظ المنبه: "${alarm.title}" الساعة $timeStr'
+        : (isArrivalOnly
+            ? 'تم حفظ المنبه: "${alarm.title}" عند الوصول إلى ${matchedPlace.name} (بعد 25 دقيقة)'
+            : 'تم حفظ المنبه: "${alarm.title}" الساعة $timeStr في ${matchedPlace.name}');
 
     _resetDraft();
 

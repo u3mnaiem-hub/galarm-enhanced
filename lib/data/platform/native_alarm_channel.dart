@@ -27,6 +27,15 @@ class NativeAlarmChannel {
     String wakeChallenge = 'none',
     bool speakTitleOnRing = false,
     String checklistItemsJson = '[]',
+    bool useDate = true,
+    bool useTime = true,
+    bool useLocation = false,
+    String locationPlaceName = '',
+    double? locationLat,
+    double? locationLng,
+    int locationRadiusMeters = 150,
+    int locationDelayMinutes = 25,
+    int locationTimeoutMinutes = 60,
   }) async {
     final result = await _channel.invokeMethod<bool>('scheduleExactAlarm', {
       'requestCode': alarmRequestCode,
@@ -51,6 +60,15 @@ class NativeAlarmChannel {
       'wakeChallenge': wakeChallenge,
       'speakTitleOnRing': speakTitleOnRing,
       'checklistItemsJson': checklistItemsJson,
+      'useDate': useDate,
+      'useTime': useTime,
+      'useLocation': useLocation,
+      'locationPlaceName': locationPlaceName,
+      if (locationLat != null) 'locationLat': locationLat,
+      if (locationLng != null) 'locationLng': locationLng,
+      'locationRadiusMeters': locationRadiusMeters,
+      'locationDelayMinutes': locationDelayMinutes,
+      'locationTimeoutMinutes': locationTimeoutMinutes,
     });
     return result ?? false;
   }
@@ -76,6 +94,54 @@ class NativeAlarmChannel {
       return await _channel.invokeMethod<bool>('consumeOpenVoiceFlag') ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<String?> consumeSharedLocationText() async {
+    try {
+      final raw =
+          await _channel.invokeMethod<String>('consumeSharedLocationText');
+      if (raw == null || raw.trim().isEmpty) return null;
+      return raw.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({bool foreground, bool background})> hasLocationPermission() async {
+    try {
+      final res = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>('hasLocationPermission');
+      return (
+        foreground: res?['foreground'] as bool? ?? false,
+        background: res?['background'] as bool? ?? false,
+      );
+    } catch (_) {
+      return (foreground: false, background: false);
+    }
+  }
+
+  Future<void> requestLocationPermission({bool background = false}) async {
+    try {
+      await _channel.invokeMethod('requestLocationPermission', {
+        'background': background,
+      });
+    } catch (_) {}
+  }
+
+  Future<({double lat, double lng, double accuracy})?>
+      getCurrentLocation() async {
+    try {
+      final res =
+          await _channel.invokeMethod<Map<dynamic, dynamic>>('getCurrentLocation');
+      if (res == null) return null;
+      final lat = (res['lat'] as num?)?.toDouble();
+      final lng = (res['lng'] as num?)?.toDouble();
+      final acc = (res['accuracy'] as num?)?.toDouble() ?? 0.0;
+      if (lat == null || lng == null) return null;
+      return (lat: lat, lng: lng, accuracy: acc);
+    } catch (_) {
+      return null;
     }
   }
 

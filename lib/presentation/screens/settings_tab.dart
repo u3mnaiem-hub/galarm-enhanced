@@ -18,6 +18,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import 'help_screen.dart';
 import 'phone_auth_screen.dart';
+import 'saved_places_screen.dart';
 import 'sticky_notes_screen.dart';
 
 class SettingsTab extends ConsumerStatefulWidget {
@@ -1051,6 +1052,46 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                         builder: (_) => const StickyNotesScreen()),
+                  );
+                },
+              ),
+            ),
+          ),
+          // Saved Places (for location-based alarms, no API keys needed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Card(
+              child: ListTile(
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0EA5E9).withOpacity(0.18),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.location_on_rounded,
+                    color: Color(0xFF0284C7),
+                    size: 24,
+                  ),
+                ),
+                title: Text(
+                  context.tr('Saved Places', 'الأماكن المحفوظة'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Home, Work, Sporting… for location & voice alarms (no API key needed)',
+                    'البيت، العمل، سبورتنج… لمنبهات المكان والمساعد الصوتي (بدون API key)',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const SavedPlacesScreen(),
+                    ),
                   );
                 },
               ),

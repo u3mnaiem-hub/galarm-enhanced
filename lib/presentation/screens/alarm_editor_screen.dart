@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
+import '../../domain/entities/saved_place.dart';
 import '../../domain/services/hijri_helper.dart';
 import '../../domain/services/prayer_times_calculator.dart';
 import '../providers/app_providers.dart';
@@ -19,6 +20,7 @@ import '../theme/app_theme.dart';
 import 'buddies_screen.dart';
 import 'groups_screen.dart';
 import 'custom_repeat_screen.dart';
+import 'saved_places_screen.dart';
 
 class AlarmEditorScreen extends ConsumerStatefulWidget {
   final Alarm? existing;
@@ -54,6 +56,16 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   late String _wakeChallenge;
   late bool _speakTitleOnRing;
   late List<String> _checklistItems;
+  late bool _useDate;
+  late bool _useTime;
+  late bool _useLocation;
+  List<SavedPlace> _savedPlaces = const [];
+  String _selectedPlaceId = '';
+  String _selectedPlaceName = '';
+  double? _selectedLat;
+  double? _selectedLng;
+  int _selectedRadiusMeters = 150;
+  late int _locationDelayMinutes;
   final TextEditingController _checklistInputCtrl = TextEditingController();
   bool _isRecordingMemo = false;
 
@@ -105,6 +117,16 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     _wakeChallenge = e?.snoozeConfig.wakeChallenge ?? 'none';
     _speakTitleOnRing = e?.snoozeConfig.speakTitleOnRing ?? false;
     _checklistItems = [...(e?.snoozeConfig.checklistItems ?? const <String>[])];
+    _useDate = e?.snoozeConfig.useDate ?? true;
+    _useTime = e?.snoozeConfig.useTime ?? true;
+    _useLocation = e?.snoozeConfig.useLocation ?? false;
+    _selectedPlaceId = e?.snoozeConfig.locationPlaceId ?? '';
+    _selectedPlaceName = e?.snoozeConfig.locationPlaceName ?? '';
+    _selectedLat = e?.snoozeConfig.locationLat;
+    _selectedLng = e?.snoozeConfig.locationLng;
+    _selectedRadiusMeters = e?.snoozeConfig.locationRadiusMeters ?? 150;
+    _locationDelayMinutes = e?.snoozeConfig.locationDelayMinutes ?? 25;
+    _loadSavedPlaces();
 
     final mainDefaultUri = ref.read(defaultRingtoneUriProvider);
     _ringtoneUri = e?.ringtoneUri ?? mainDefaultUri;
@@ -532,6 +554,16 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         wakeChallenge: _wakeChallenge,
         speakTitleOnRing: _speakTitleOnRing,
         checklistItems: _checklistItems,
+        useDate: _useDate,
+        useTime: _useTime,
+        useLocation: _useLocation,
+        locationPlaceId: _selectedPlaceId,
+        locationPlaceName: _selectedPlaceName,
+        locationLat: _selectedLat,
+        locationLng: _selectedLng,
+        locationRadiusMeters: _selectedRadiusMeters,
+        locationDelayMinutes: _locationDelayMinutes,
+        locationTimeoutMinutes: 60,
       ),
       ringtoneUri: _ringtoneUri,
       volume: _volume,
@@ -869,6 +901,25 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _loadSavedPlaces() async {
+    final places = await SavedPlacesService.loadPlaces();
+    if (!mounted) return;
+    setState(() {
+      _savedPlaces = places;
+      if (_useLocation &&
+          _selectedPlaceId.isNotEmpty &&
+          _selectedLat == null) {
+        final match = places.where((p) => p.id == _selectedPlaceId).firstOrNull;
+        if (match != null) {
+          _selectedPlaceName = match.name;
+          _selectedLat = match.lat;
+          _selectedLng = match.lng;
+          _selectedRadiusMeters = match.radiusMeters;
+        }
+      }
+    });
   }
 
   @override
@@ -1210,6 +1261,192 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                 ),
               ],
               const SizedBox(height: 16),
+              // Trigger Conditions: Date / Time / Location (any 1, 2, or all 3)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.tr('Trigger Conditions', 'شروط إطلاق المنبّه'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          FilterChip(
+                            avatar: const Icon(Icons.calendar_today_rounded, size: 16),
+                            label: Text(context.tr('Date', 'التاريخ')),
+                            selected: _useDate,
+                            onSelected: (v) {
+                              if (!v && !_useTime && !_useLocation) return;
+                              setState(() => _useDate = v);
+                            },
+                          ),
+                          FilterChip(
+                            avatar: const Icon(Icons.schedule_rounded, size: 16),
+                            label: Text(context.tr('Time', 'الساعة')),
+                            selected: _useTime,
+                            onSelected: (v) {
+                              if (!v && !_useDate && !_useLocation) return;
+                              setState(() => _useTime = v);
+                            },
+                          ),
+                          FilterChip(
+                            avatar: const Icon(Icons.location_on_rounded, size: 16),
+                            label: Text(context.tr('Location', 'المكان')),
+                            selected: _useLocation,
+                            onSelected: (v) {
+                              if (!v && !_useDate && !_useTime) return;
+                              setState(() => _useLocation = v);
+                              if (v) {
+                                ref
+                                    .read(nativeAlarmChannelProvider)
+                                    .requestLocationPermission();
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      if (_useLocation) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _selectedPlaceName.isNotEmpty
+                                    ? '📍 $_selectedPlaceName (${_selectedRadiusMeters}${context.tr('m', 'م')})'
+                                    : context.tr(
+                                        'No place selected yet',
+                                        'لم يتم اختيار مكان بعد',
+                                      ),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _selectedPlaceName.isNotEmpty
+                                      ? Theme.of(context).colorScheme.primary
+                                      : const Color(0xFFDC2626),
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () async {
+                                final picked = await Navigator.of(context)
+                                    .push<SavedPlace>(
+                                  MaterialPageRoute(
+                                    builder: (_) => const SavedPlacesScreen(
+                                      pickMode: true,
+                                    ),
+                                  ),
+                                );
+                                await _loadSavedPlaces();
+                                if (picked != null && mounted) {
+                                  setState(() {
+                                    _selectedPlaceId = picked.id;
+                                    _selectedPlaceName = picked.name;
+                                    _selectedLat = picked.lat;
+                                    _selectedLng = picked.lng;
+                                    _selectedRadiusMeters = picked.radiusMeters;
+                                  });
+                                }
+                              },
+                              icon: const Icon(Icons.add_location_alt_rounded,
+                                  size: 18),
+                              label: Text(context.tr('Choose', 'اختيار / إضافة')),
+                            ),
+                          ],
+                        ),
+                        if (_savedPlaces.isNotEmpty)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _savedPlaces
+                                .map(
+                                  (p) => ChoiceChip(
+                                    label: Text(p.name),
+                                    selected: _selectedPlaceId == p.id,
+                                    onSelected: (_) => setState(() {
+                                      _selectedPlaceId = p.id;
+                                      _selectedPlaceName = p.name;
+                                      _selectedLat = p.lat;
+                                      _selectedLng = p.lng;
+                                      _selectedRadiusMeters = p.radiusMeters;
+                                    }),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.tr(
+                                  'Delay after arrival: $_locationDelayMinutes min',
+                                  'التأخير بعد الوصول: $_locationDelayMinutes دقيقة',
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => setState(() {
+                                _locationDelayMinutes =
+                                    (_locationDelayMinutes - 5).clamp(0, 180);
+                              }),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => setState(() {
+                                _locationDelayMinutes =
+                                    (_locationDelayMinutes + 5).clamp(0, 180);
+                              }),
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [0, 10, 15, 25, 30, 45, 60]
+                              .map(
+                                (m) => ChoiceChip(
+                                  label: Text('$m ${context.tr('m', 'د')}'),
+                                  selected: _locationDelayMinutes == m,
+                                  onSelected: (_) =>
+                                      setState(() => _locationDelayMinutes = m),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        if (_useTime) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            context.tr(
+                              'If you are not at this place at the set time, the alarm waits up to 1 hour then skips silently without ringing.',
+                              'إذا لم تكن في المكان عند الساعة المحددة، ينتظر التطبيق ساعة واحدة ثم يتجاهل المنبّه بدون رنين ويسجل ذلك في الإشعارات.',
+                            ),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               // Doubled Date card + Doubled Circular Clock-style Time picker
               Builder(
                 builder: (context) {

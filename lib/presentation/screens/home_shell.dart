@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/local/app_database.dart';
 import '../../data/remote/fcm_alarm_service.dart';
+import '../../data/remote/firebase_health_service.dart';
 import '../../data/remote/firestore_service.dart';
 import '../../domain/entities/alarm.dart';
 import '../providers/app_providers.dart';
@@ -15,6 +16,7 @@ import 'alarms_tab.dart';
 import 'buddies_screen.dart';
 import 'groups_screen.dart';
 import 'notifications_tab.dart';
+import 'saved_places_screen.dart';
 import 'settings_tab.dart';
 import 'alarm_editor_screen.dart';
 import '../widgets/voice_assistant_sheet.dart';
@@ -73,6 +75,42 @@ class _HomeShellState extends ConsumerState<HomeShell>
     Future.microtask(_syncAlarmsWithNative);
     Future.microtask(_initFirebaseSyncAndFcm);
     Future.microtask(_checkWidgetOpenVoice);
+    Future.microtask(_checkSharedLocationIntent);
+    Future.microtask(_checkFirebaseHealth);
+  }
+
+  Future<void> _checkSharedLocationIntent() async {
+    try {
+      final shared = await ref
+          .read(nativeAlarmChannelProvider)
+          .consumeSharedLocationText();
+      if (shared != null && shared.isNotEmpty && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SavedPlacesScreen(initialSharedText: shared),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _checkFirebaseHealth() async {
+    try {
+      final status = await FirebaseHealthService.check();
+      if (!status.isHealthy && mounted) {
+        final msg = context.tr(
+          status.messageEn ?? 'Firebase error',
+          status.messageAr ?? 'خطأ في Firebase',
+        );
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            duration: const Duration(seconds: 7),
+            content: Text(msg),
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkWidgetOpenVoice() async {
@@ -247,6 +285,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       _syncAlarmsWithNative();
       _refreshNativeSharedSync();
       _checkWidgetOpenVoice();
+      _checkSharedLocationIntent();
     }
   }
 

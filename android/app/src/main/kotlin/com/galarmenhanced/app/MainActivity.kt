@@ -27,6 +27,7 @@ import androidx.core.content.FileProvider
 import com.galarmenhanced.app.alarm.AlarmReceiver
 import com.galarmenhanced.app.alarm.AlarmRepeatHelper
 import com.galarmenhanced.app.alarm.AlarmRingingService
+import com.galarmenhanced.app.alarm.LocationAlarmHelper
 import com.galarmenhanced.app.alarm.PreAlarmReceiver
 import com.galarmenhanced.app.alarm.SharedAlarmSyncReceiver
 import com.galarmenhanced.app.alarm.U3mAlarmWidgetProvider
@@ -45,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var pendingBackupContent: String? = null
     private var pendingBackupResult: MethodChannel.Result? = null
     private var pendingOpenVoiceFromWidget: Boolean = false
+    private var pendingSharedLocationText: String? = null
     private var voiceMemoRecorder: MediaRecorder? = null
     private var voiceMemoFilePath: String? = null
     private var adhanPreviewPlayer: MediaPlayer? = null
@@ -113,6 +115,7 @@ class MainActivity : FlutterActivity() {
         if (intent?.getBooleanExtra("open_voice", false) == true) {
             pendingOpenVoiceFromWidget = true
         }
+        captureSharedLocationIntent(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     this,
@@ -133,6 +136,27 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra("open_voice", false)) {
             pendingOpenVoiceFromWidget = true
+        }
+        captureSharedLocationIntent(intent)
+    }
+
+    private fun captureSharedLocationIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                if (intent.type?.startsWith("text/") == true) {
+                    val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!text.isNullOrBlank()) {
+                        pendingSharedLocationText = text
+                    }
+                }
+            }
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data
+                if (uri != null && uri.scheme.equals("geo", ignoreCase = true)) {
+                    pendingSharedLocationText = uri.toString()
+                }
+            }
         }
     }
 
@@ -347,6 +371,67 @@ class MainActivity : FlutterActivity() {
                         val flag = pendingOpenVoiceFromWidget
                         pendingOpenVoiceFromWidget = false
                         result.success(flag)
+                    }
+                    "consumeSharedLocationText" -> {
+                        val shared = pendingSharedLocationText
+                        pendingSharedLocationText = null
+                        result.success(shared)
+                    }
+                    "hasLocationPermission" -> {
+                        result.success(
+                            mapOf(
+                                "foreground" to LocationAlarmHelper.hasLocationPermission(this),
+                                "background" to LocationAlarmHelper.hasBackgroundLocationPermission(this)
+                            )
+                        )
+                    }
+                    "requestLocationPermission" -> {
+                        val bg = call.argument<Boolean>("background") ?: false
+                        if (!LocationAlarmHelper.hasLocationPermission(this)) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ),
+                                1002
+                            )
+                        } else if (bg && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            !LocationAlarmHelper.hasBackgroundLocationPermission(this)
+                        ) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                                1003
+                            )
+                        }
+                        result.success(true)
+                    }
+                    "getCurrentLocation" -> {
+                        if (!LocationAlarmHelper.hasLocationPermission(this)) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ),
+                                1002
+                            )
+                            result.success(null)
+                        } else {
+                            val loc = LocationAlarmHelper.getBestLastKnownLocation(this)
+                            if (loc != null) {
+                                result.success(
+                                    mapOf(
+                                        "lat" to loc.latitude,
+                                        "lng" to loc.longitude,
+                                        "accuracy" to loc.accuracy.toDouble()
+                                    )
+                                )
+                            } else {
+                                result.success(null)
+                            }
+                        }
                     }
                     "showStatusNotification" -> {
                         val title = call.argument<String>("title") ?: "U3m Alarm"
@@ -579,6 +664,15 @@ class MainActivity : FlutterActivity() {
         val wakeChallenge = args["wakeChallenge"] as? String ?: "none"
         val speakTitleOnRing = args["speakTitleOnRing"] as? Boolean ?: false
         val checklistItemsJson = args["checklistItemsJson"] as? String ?: "[]"
+        val useDate = args["useDate"] as? Boolean ?: true
+        val useTime = args["useTime"] as? Boolean ?: true
+        val useLocation = args["useLocation"] as? Boolean ?: false
+        val locationPlaceName = args["locationPlaceName"] as? String ?: ""
+        val locationLat = (args["locationLat"] as? Number)?.toDouble()
+        val locationLng = (args["locationLng"] as? Number)?.toDouble()
+        val locationRadiusMeters = (args["locationRadiusMeters"] as? Number)?.toInt() ?: 150
+        val locationDelayMinutes = (args["locationDelayMinutes"] as? Number)?.toInt() ?: 25
+        val locationTimeoutMinutes = (args["locationTimeoutMinutes"] as? Number)?.toInt() ?: 60
 
         // Persist alarm metadata so BootCompletedReceiver can reschedule after reboot/timezone change
         val prefs = getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
@@ -605,14 +699,30 @@ class MainActivity : FlutterActivity() {
             put("wakeChallenge", wakeChallenge)
             put("speakTitleOnRing", speakTitleOnRing)
             put("checklistItemsJson", checklistItemsJson)
+            put("useDate", useDate)
+            put("useTime", useTime)
+            put("useLocation", useLocation)
+            put("locationPlaceName", locationPlaceName)
+            if (locationLat != null) put("locationLat", locationLat)
+            if (locationLng != null) put("locationLng", locationLng)
+            put("locationRadiusMeters", locationRadiusMeters)
+            put("locationDelayMinutes", locationDelayMinutes)
+            put("locationTimeoutMinutes", locationTimeoutMinutes)
         }
         prefs.edit()
             .putString("alarm_$alarmId", payload.toString())
             .putLong("synced_shared_$alarmId", startAtMillis)
             .apply()
 
-        scheduleOrCancelPreAlarm(requestCode, alarmId, title, triggerAtMillis, preAlarmMinutes)
-        val ok = scheduleWithAlarmManager(this, payload)
+        val hasLocation = useLocation && locationLat != null && locationLng != null
+        val ok = if (hasLocation) {
+            scheduleOrCancelPreAlarm(requestCode, alarmId, title, triggerAtMillis, 0)
+            LocationAlarmHelper.scheduleLocationAlarm(this, payload)
+        } else {
+            LocationAlarmHelper.cancelLocationAlarm(this, alarmId)
+            scheduleOrCancelPreAlarm(requestCode, alarmId, title, triggerAtMillis, preAlarmMinutes)
+            scheduleWithAlarmManager(this, payload)
+        }
         U3mAlarmWidgetProvider.updateAllWidgets(this)
         return ok
     }
@@ -677,6 +787,9 @@ class MainActivity : FlutterActivity() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         am.cancel(prePi)
+        if (alarmId.isNotBlank()) {
+            LocationAlarmHelper.cancelLocationAlarm(this, alarmId)
+        }
         getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
             .edit()
             .remove("alarm_$alarmId")

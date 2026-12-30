@@ -898,6 +898,54 @@ class AlarmRepository {
       );
 
       final existing = alarmMap[alarmId];
+      if (existing != null &&
+          (stateStr == 'location_arrived' || stateStr == 'location_timeout')) {
+        final eventTimeUtc = ackMillis != null
+            ? DateTime.fromMillisecondsSinceEpoch(ackMillis, isUtc: true)
+            : nowUtc;
+        final place = existing.snoozeConfig.locationPlaceName.isNotEmpty
+            ? existing.snoozeConfig.locationPlaceName
+            : 'المكان المحدد';
+        if (stateStr == 'location_arrived') {
+          final delayMin = existing.snoozeConfig.locationDelayMinutes;
+          await _logPersonalNotification(
+            idPrefix: 'p_loc_arrived',
+            alarmId: existing.id,
+            title: 'تم الوصول إلى $place • ${existing.title}',
+            body: delayMin > 0
+                ? 'رُصد الوصول الساعة ${_formatLocalTime(eventTimeUtc)} • سيرن بعد $delayMin دقيقة'
+                : 'رُصد الوصول الساعة ${_formatLocalTime(eventTimeUtc)} • جارٍ التنبيه',
+            kind: 'personal_enabled',
+            atUtc: eventTimeUtc,
+          );
+          continue;
+        } else {
+          // location_timeout: 1 hour passed without entering the place — ignored silently
+          await _logPersonalNotification(
+            idPrefix: 'p_loc_timeout',
+            alarmId: existing.id,
+            title: 'تم تجاهل منبّه لعدم تحقق المكان • ${existing.title}',
+            body:
+                'مرت ساعة بدون الوصول إلى «$place» (حتى ${_formatLocalTime(eventTimeUtc)}) • لم يرن المنبّه',
+            kind: 'personal_skipped',
+            atUtc: eventTimeUtc,
+          );
+          final nextFire = RecurrenceCalculator.computeNextFireUtc(
+            existing.copyWith(clearSnooze: true),
+            referenceUtc: nowUtc,
+          );
+          final keepRecurring = existing.repeatRule.isRecurring && nextFire != null;
+          final updatedAlarm = existing.copyWith(
+            state: keepRecurring ? AlarmState.upcoming : AlarmState.archived,
+            isEnabled: keepRecurring,
+            clearSnooze: true,
+            updatedAtUtc: nowUtc,
+          );
+          alarmMap[alarmId] = updatedAlarm;
+          await saveAlarm(updatedAlarm, syncToRemote: false);
+          continue;
+        }
+      }
       if (existing != null) {
         final isQuickTimer = existing.id.startsWith('quick_timer_') ||
             existing.title.startsWith('Quick Timer (') ||
@@ -1026,8 +1074,12 @@ class AlarmRepository {
       return;
     }
 
-    final nextFireUtc = RecurrenceCalculator.computeNextFireUtc(alarm);
-    if (nextFireUtc == null || !alarm.isEnabled) {
+    final cfg = alarm.snoozeConfig;
+    final isLocationOnly = cfg.hasValidLocation && !cfg.useTime;
+    final nextFireUtc = isLocationOnly
+        ? alarm.startAtUtc.toUtc()
+        : RecurrenceCalculator.computeNextFireUtc(alarm);
+    if (!alarm.isEnabled || (!isLocationOnly && nextFireUtc == null)) {
       await _native.cancelAlarm(alarm.id.hashCode, alarm.id);
       return;
     }
@@ -1037,24 +1089,34 @@ class AlarmRepository {
       alarmId: alarm.id,
       title: alarm.title,
       notes: alarm.notes,
-      triggerAtMillisUtc: nextFireUtc.millisecondsSinceEpoch,
+      triggerAtMillisUtc:
+          (nextFireUtc ?? alarm.startAtUtc.toUtc()).millisecondsSinceEpoch,
       ringtoneUri: alarm.ringtoneUri,
       volume: alarm.volume,
       gradualVolume: alarm.gradualVolume,
       vibrate: alarm.vibrate,
       ringOnVibrateSilent: alarm.ringOnVibrateSilent,
-      ringDurationSeconds: alarm.snoozeConfig.ringDurationSeconds,
-      snoozeDurationMinutes: alarm.snoozeConfig.snoozeDurationMinutes,
-      maxSnoozeCount: alarm.snoozeConfig.maxSnoozeCount,
+      ringDurationSeconds: cfg.ringDurationSeconds,
+      snoozeDurationMinutes: cfg.snoozeDurationMinutes,
+      maxSnoozeCount: cfg.maxSnoozeCount,
       currentSnoozeCount: alarm.currentSnoozeCount,
       repeatRuleJson: alarm.repeatRule.toJsonString(),
       creatorTimezoneId: alarm.creatorTimezoneId,
       startAtMillis: alarm.startAtUtc.millisecondsSinceEpoch,
       occurrenceCount: alarm.occurrenceCount,
-      preAlarmMinutes: alarm.snoozeConfig.preAlarmMinutes,
-      wakeChallenge: alarm.snoozeConfig.wakeChallenge,
-      speakTitleOnRing: alarm.snoozeConfig.speakTitleOnRing,
-      checklistItemsJson: jsonEncode(alarm.snoozeConfig.checklistItems),
+      preAlarmMinutes: cfg.preAlarmMinutes,
+      wakeChallenge: cfg.wakeChallenge,
+      speakTitleOnRing: cfg.speakTitleOnRing,
+      checklistItemsJson: jsonEncode(cfg.checklistItems),
+      useDate: cfg.useDate,
+      useTime: cfg.useTime,
+      useLocation: cfg.useLocation,
+      locationPlaceName: cfg.locationPlaceName,
+      locationLat: cfg.locationLat,
+      locationLng: cfg.locationLng,
+      locationRadiusMeters: cfg.locationRadiusMeters,
+      locationDelayMinutes: cfg.locationDelayMinutes,
+      locationTimeoutMinutes: cfg.locationTimeoutMinutes,
     );
   }
 

@@ -31,6 +31,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     // Skip malformed entry
                 }
             }
+            LocationAlarmHelper.rescheduleAll(context)
             SharedAlarmSyncReceiver.startPolling(context)
         }
     }

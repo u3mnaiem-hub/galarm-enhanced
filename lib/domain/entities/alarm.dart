@@ -123,6 +123,16 @@ class SnoozeConfig {
   final String wakeChallenge; // 'none', 'math', 'shake'
   final bool speakTitleOnRing; // TTS reads alarm title aloud while ringing
   final List<String> checklistItems; // Optional checklist shown on ringing screen
+  final bool useDate; // Whether a specific date condition is active
+  final bool useTime; // Whether a specific time condition is active
+  final bool useLocation; // Whether a location condition is active
+  final String locationPlaceId;
+  final String locationPlaceName;
+  final double? locationLat;
+  final double? locationLng;
+  final int locationRadiusMeters; // Default 150m
+  final int locationDelayMinutes; // Delay after arrival before ringing (default 25m, customizable)
+  final int locationTimeoutMinutes; // Wait window when time+location not met (default 60m)
 
   const SnoozeConfig({
     this.snoozeDurationMinutes = 5,
@@ -134,7 +144,20 @@ class SnoozeConfig {
     this.wakeChallenge = 'none',
     this.speakTitleOnRing = false,
     this.checklistItems = const [],
+    this.useDate = true,
+    this.useTime = true,
+    this.useLocation = false,
+    this.locationPlaceId = '',
+    this.locationPlaceName = '',
+    this.locationLat,
+    this.locationLng,
+    this.locationRadiusMeters = 150,
+    this.locationDelayMinutes = 25,
+    this.locationTimeoutMinutes = 60,
   });
+
+  bool get hasValidLocation =>
+      useLocation && locationLat != null && locationLng != null;
 
   Map<String, dynamic> toJson() => {
         'snoozeDurationMinutes': snoozeDurationMinutes,
@@ -146,6 +169,16 @@ class SnoozeConfig {
         'wakeChallenge': wakeChallenge,
         'speakTitleOnRing': speakTitleOnRing,
         'checklistItems': checklistItems,
+        'useDate': useDate,
+        'useTime': useTime,
+        'useLocation': useLocation,
+        'locationPlaceId': locationPlaceId,
+        'locationPlaceName': locationPlaceName,
+        'locationLat': locationLat,
+        'locationLng': locationLng,
+        'locationRadiusMeters': locationRadiusMeters,
+        'locationDelayMinutes': locationDelayMinutes,
+        'locationTimeoutMinutes': locationTimeoutMinutes,
       };
 
   factory SnoozeConfig.fromJson(Map<String, dynamic> json) => SnoozeConfig(
@@ -164,6 +197,19 @@ class SnoozeConfig {
                 .where((s) => s.trim().isNotEmpty)
                 .toList() ??
             const [],
+        useDate: json['useDate'] as bool? ?? true,
+        useTime: json['useTime'] as bool? ?? true,
+        useLocation: json['useLocation'] as bool? ?? false,
+        locationPlaceId: (json['locationPlaceId'] as String?) ?? '',
+        locationPlaceName: (json['locationPlaceName'] as String?) ?? '',
+        locationLat: (json['locationLat'] as num?)?.toDouble(),
+        locationLng: (json['locationLng'] as num?)?.toDouble(),
+        locationRadiusMeters:
+            (json['locationRadiusMeters'] as num?)?.toInt() ?? 150,
+        locationDelayMinutes:
+            (json['locationDelayMinutes'] as num?)?.toInt() ?? 25,
+        locationTimeoutMinutes:
+            (json['locationTimeoutMinutes'] as num?)?.toInt() ?? 60,
       );
 
   String toJsonString() => jsonEncode(toJson());
