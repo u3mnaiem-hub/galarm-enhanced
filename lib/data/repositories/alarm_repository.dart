@@ -58,6 +58,9 @@ class AlarmRepository {
     bool syncToRemote = true,
   }) async {
     final nowUtc = DateTime.now().toUtc();
+    final prevRow = (syncToRemote && alarm.type == AlarmType.personal)
+        ? await _db.getAlarmById(alarm.id)
+        : null;
     final updated = alarm.copyWith(
       updatedAtUtc: nowUtc,
     );
@@ -152,6 +155,51 @@ class AlarmRepository {
           isRead: const Value(false),
         ),
       );
+    } else if (syncToRemote && updated.type == AlarmType.personal) {
+      final isPrayer = updated.id.startsWith('prayer_');
+      if (!isPrayer) {
+        final actionTime = _formatLocalTime(nowUtc);
+        final schedLabel = _formatLocalDateTime(updated.startAtUtc);
+        if (prevRow == null || prevRow.isDeleted) {
+          await _logPersonalNotification(
+            idPrefix: 'p_created',
+            alarmId: updated.id,
+            title: 'تم إنشاء منبّه شخصي • ${updated.title}',
+            body: 'أُضيف الساعة $actionTime • الموعد: $schedLabel',
+            kind: 'personal_created',
+            atUtc: nowUtc,
+          );
+        } else if (prevRow.isEnabled && !updated.isEnabled) {
+          await _logPersonalNotification(
+            idPrefix: 'p_paused',
+            alarmId: updated.id,
+            title: 'تم إيقاف منبّه شخصي • ${updated.title}',
+            body: 'أُوقف الساعة $actionTime',
+            kind: 'personal_paused',
+            atUtc: nowUtc,
+          );
+        } else if (!prevRow.isEnabled && updated.isEnabled) {
+          await _logPersonalNotification(
+            idPrefix: 'p_enabled',
+            alarmId: updated.id,
+            title: 'تم تفعيل منبّه شخصي • ${updated.title}',
+            body: 'فُعّل الساعة $actionTime • الموعد: $schedLabel',
+            kind: 'personal_enabled',
+            atUtc: nowUtc,
+          );
+        } else if (prevRow.title != updated.title ||
+            prevRow.startAtUtc.toUtc() != updated.startAtUtc.toUtc() ||
+            prevRow.repeatRuleJson != updated.repeatRule.toJsonString()) {
+          await _logPersonalNotification(
+            idPrefix: 'p_edited',
+            alarmId: updated.id,
+            title: 'تم تعديل منبّه شخصي • ${updated.title}',
+            body: 'عُدّل الساعة $actionTime • الموعد: $schedLabel',
+            kind: 'personal_enabled',
+            atUtc: nowUtc,
+          );
+        }
+      }
     }
 
     await _scheduleOrCancelNative(updated);
@@ -236,11 +284,30 @@ class AlarmRepository {
     await _scheduleOrCancelNative(effectiveAlarm);
   }
 
-  Future<void> deleteAlarm(String alarmId, {bool isOnline = false}) async {
+  Future<void> deleteAlarm(
+    String alarmId, {
+    bool isOnline = false,
+    bool logNotification = true,
+  }) async {
     final nowUtc = DateTime.now().toUtc();
+    final existing = logNotification ? await _db.getAlarmById(alarmId) : null;
     await _db.softDeleteAlarm(alarmId, nowUtc);
     await _db.deleteParticipantsForAlarm(alarmId);
     await _native.cancelAlarm(alarmId.hashCode, alarmId);
+    if (logNotification &&
+        existing != null &&
+        !existing.isDeleted &&
+        existing.alarmType == AlarmType.personal.name &&
+        !existing.id.startsWith('prayer_')) {
+      await _logPersonalNotification(
+        idPrefix: 'p_deleted',
+        alarmId: existing.id,
+        title: 'تم حذف منبّه شخصي • ${existing.title}',
+        body: 'حُذف الساعة ${_formatLocalTime(nowUtc)}',
+        kind: 'personal_deleted',
+        atUtc: nowUtc,
+      );
+    }
     if (_remote != null) {
       try {
         await _remote!.deleteAlarm(alarmId);
@@ -472,7 +539,17 @@ class AlarmRepository {
         alarm.title.startsWith('Quick Timer (') ||
         alarm.title.startsWith('مؤقّت سريع (');
     if (isQuickTimer && !alarm.repeatRule.isRecurring) {
-      await deleteAlarm(alarm.id);
+      if (alarm.type == AlarmType.personal) {
+        await _logPersonalNotification(
+          idPrefix: 'p_done',
+          alarmId: alarm.id,
+          title: 'تم إنهاء مؤقّت/منبّه شخصي ✓ • ${alarm.title}',
+          body: 'تم الإنهاء الساعة ${_formatLocalTime(nowUtc)}',
+          kind: 'personal_done',
+          atUtc: nowUtc,
+        );
+      }
+      await deleteAlarm(alarm.id, logNotification: false);
       return;
     }
     await _db.insertOccurrence(
@@ -503,7 +580,16 @@ class AlarmRepository {
       updatedAtUtc: nowUtc,
     );
     await saveAlarm(nextAlarm, syncToRemote: false);
-    if (alarm.type == AlarmType.buddy || alarm.type == AlarmType.group) {
+    if (alarm.type == AlarmType.personal) {
+      await _logPersonalNotification(
+        idPrefix: 'p_done',
+        alarmId: alarm.id,
+        title: 'تم إنهاء منبّه شخصي ✓ • ${alarm.title}',
+        body: 'تم الإنهاء الساعة ${_formatLocalTime(nowUtc)}',
+        kind: 'personal_done',
+        atUtc: nowUtc,
+      );
+    } else if (alarm.type == AlarmType.buddy || alarm.type == AlarmType.group) {
       await _db.upsertNotification(
         NotificationsTableCompanion(
           id: Value('done_${alarm.id}_${nowUtc.millisecondsSinceEpoch}'),
@@ -548,6 +634,17 @@ class AlarmRepository {
       updatedAtUtc: nowUtc,
     );
     await saveAlarm(updated, syncToRemote: false);
+    if (alarm.type == AlarmType.personal) {
+      await _logPersonalNotification(
+        idPrefix: 'p_snoozed',
+        alarmId: alarm.id,
+        title: 'تم تأجيل (غفوة) منبّه شخصي • ${alarm.title}',
+        body:
+            'تمت الغفوة الساعة ${_formatLocalTime(nowUtc)} • سيرن الساعة ${_formatLocalTime(snoozeTarget)} (مرة $nextSnoozeCount)',
+        kind: 'personal_snoozed',
+        atUtc: nowUtc,
+      );
+    }
     await _native.stopRinging();
   }
 
@@ -565,6 +662,17 @@ class AlarmRepository {
       updatedAtUtc: nowUtc,
     );
     await saveAlarm(updated, syncToRemote: false);
+    if (alarm.type == AlarmType.personal) {
+      await _logPersonalNotification(
+        idPrefix: 'p_delayed',
+        alarmId: alarm.id,
+        title: 'تم تأجيل منبّه شخصي +$minutes دقيقة • ${alarm.title}',
+        body:
+            'تم التأجيل الساعة ${_formatLocalTime(nowUtc)} • الموعد الجديد: ${_formatLocalDateTime(delayedTarget)}',
+        kind: 'personal_delayed',
+        atUtc: nowUtc,
+      );
+    }
   }
 
   /// Skips only the next upcoming occurrence of a recurring alarm while keeping future repeats active.
@@ -589,6 +697,17 @@ class AlarmRepository {
       updatedAtUtc: nowUtc,
     );
     await saveAlarm(updated, syncToRemote: false);
+    if (alarm.type == AlarmType.personal) {
+      await _logPersonalNotification(
+        idPrefix: 'p_skipped',
+        alarmId: alarm.id,
+        title: 'تم تخطي منبّه شخصي • ${alarm.title}',
+        body:
+            'تم التخطي الساعة ${_formatLocalTime(nowUtc)} • الموعد المتخطى: ${_formatLocalDateTime(nextUtc)} • القادم: ${_formatLocalDateTime(afterNext)}',
+        kind: 'personal_skipped',
+        atUtc: nowUtc,
+      );
+    }
   }
 
   /// Vacation Mode: pauses all currently enabled alarms (saving their IDs) or resumes them in 1 tap.
@@ -610,6 +729,18 @@ class AlarmRepository {
         );
       }
       await prefs.setStringList('vacation_paused_ids', pausedIds);
+      if (pausedIds.isNotEmpty) {
+        final nowUtc = DateTime.now().toUtc();
+        await _logPersonalNotification(
+          idPrefix: 'p_vac_on',
+          alarmId: 'vacation_mode',
+          title: 'تم تفعيل وضع الإجازة',
+          body:
+              'تم إيقاف ${pausedIds.length} منبّه مؤقتاً الساعة ${_formatLocalTime(nowUtc)}',
+          kind: 'personal_vacation',
+          atUtc: nowUtc,
+        );
+      }
       return pausedIds.length;
     } else {
       final pausedIds = prefs.getStringList('vacation_paused_ids') ?? const [];
@@ -626,6 +757,18 @@ class AlarmRepository {
         resumed++;
       }
       await prefs.remove('vacation_paused_ids');
+      if (resumed > 0) {
+        final nowUtc = DateTime.now().toUtc();
+        await _logPersonalNotification(
+          idPrefix: 'p_vac_off',
+          alarmId: 'vacation_mode',
+          title: 'تم إلغاء وضع الإجازة',
+          body:
+              'تم استئناف $resumed منبّه الساعة ${_formatLocalTime(nowUtc)}',
+          kind: 'personal_vacation',
+          atUtc: nowUtc,
+        );
+      }
       return resumed;
     }
   }
@@ -658,7 +801,18 @@ class AlarmRepository {
       updatedAtUtc: nowUtc,
     );
     await saveAlarm(nextAlarm, syncToRemote: false);
-    if (alarm.type == AlarmType.buddy || alarm.type == AlarmType.group) {
+    if (alarm.type == AlarmType.personal) {
+      final schedUtc = alarm.snoozedUntilUtc ?? alarm.startAtUtc;
+      await _logPersonalNotification(
+        idPrefix: 'p_missed',
+        alarmId: alarm.id,
+        title: 'فات منبّه شخصي • ${alarm.title}',
+        body:
+            'موعده كان ${_formatLocalDateTime(schedUtc)} • سُجّل فائت الساعة ${_formatLocalTime(nowUtc)}',
+        kind: 'personal_missed',
+        atUtc: nowUtc,
+      );
+    } else if (alarm.type == AlarmType.buddy || alarm.type == AlarmType.group) {
       await _db.upsertNotification(
         NotificationsTableCompanion(
           id: Value('missed_${alarm.id}_${nowUtc.millisecondsSinceEpoch}'),
@@ -748,9 +902,27 @@ class AlarmRepository {
         final isQuickTimer = existing.id.startsWith('quick_timer_') ||
             existing.title.startsWith('Quick Timer (') ||
             existing.title.startsWith('مؤقّت سريع (');
+        final eventTimeUtc = ackMillis != null
+            ? DateTime.fromMillisecondsSinceEpoch(ackMillis, isUtc: true)
+            : nowUtc;
         if (isQuickTimer && !existing.repeatRule.isRecurring) {
+          if (existing.type == AlarmType.personal) {
+            final isMissed = stateStr == 'missed';
+            await _logPersonalNotification(
+              idPrefix: isMissed ? 'p_missed' : 'p_done',
+              alarmId: existing.id,
+              title: isMissed
+                  ? 'فات مؤقّت/منبّه شخصي • ${existing.title}'
+                  : 'تم إنهاء مؤقّت/منبّه شخصي ✓ • ${existing.title}',
+              body: isMissed
+                  ? 'سُجّل فائت الساعة ${_formatLocalTime(eventTimeUtc)}'
+                  : 'تم الإنهاء الساعة ${_formatLocalTime(eventTimeUtc)}',
+              kind: isMissed ? 'personal_missed' : 'personal_done',
+              atUtc: eventTimeUtc,
+            );
+          }
           alarmMap.remove(alarmId);
-          await deleteAlarm(alarmId);
+          await deleteAlarm(alarmId, logNotification: false);
           continue;
         }
         final nextFire = RecurrenceCalculator.computeNextFireUtc(
@@ -770,7 +942,21 @@ class AlarmRepository {
         );
         alarmMap[alarmId] = updatedAlarm;
         await saveAlarm(updatedAlarm, syncToRemote: false);
-        if (existing.type != AlarmType.personal) {
+        if (existing.type == AlarmType.personal) {
+          final isMissed = stateStr == 'missed';
+          await _logPersonalNotification(
+            idPrefix: isMissed ? 'p_missed' : 'p_done',
+            alarmId: existing.id,
+            title: isMissed
+                ? 'فات منبّه شخصي • ${existing.title}'
+                : 'تم إنهاء منبّه شخصي ✓ • ${existing.title}',
+            body: isMissed
+                ? 'سُجّل فائت الساعة ${_formatLocalTime(eventTimeUtc)}'
+                : 'تم الإيقاف/الإنهاء الساعة ${_formatLocalTime(eventTimeUtc)}',
+            kind: isMissed ? 'personal_missed' : 'personal_done',
+            atUtc: eventTimeUtc,
+          );
+        } else {
           await _publishStatusSafe(existing, stateStr);
         }
       }
@@ -790,7 +976,7 @@ class AlarmRepository {
           (!alarm.isEnabled ||
               alarm.state == AlarmState.done ||
               alarm.state == AlarmState.missed)) {
-        await deleteAlarm(alarm.id);
+        await deleteAlarm(alarm.id, logNotification: false);
         continue;
       }
       await _scheduleOrCancelNative(alarm);
@@ -1001,6 +1187,41 @@ class AlarmRepository {
                 updatedAtUtc: p.updatedAtUtc?.toUtc(),
               ))
           .toList(),
+    );
+  }
+
+  String _formatLocalTime(DateTime utc) {
+    final localDt = utc.toLocal();
+    final hh = localDt.hour % 12 == 0 ? 12 : localDt.hour % 12;
+    final mm = localDt.minute.toString().padLeft(2, '0');
+    final ampm = localDt.hour >= 12 ? 'م' : 'ص';
+    return '$hh:$mm $ampm';
+  }
+
+  String _formatLocalDateTime(DateTime utc) {
+    final localDt = utc.toLocal();
+    return '${localDt.day}/${localDt.month} • ${_formatLocalTime(utc)}';
+  }
+
+  Future<void> _logPersonalNotification({
+    required String idPrefix,
+    required String alarmId,
+    required String title,
+    required String body,
+    required String kind,
+    DateTime? atUtc,
+  }) async {
+    final ts = (atUtc ?? DateTime.now()).toUtc();
+    await _db.upsertNotification(
+      NotificationsTableCompanion(
+        id: Value('${idPrefix}_${alarmId}_${ts.millisecondsSinceEpoch}'),
+        title: Value(title),
+        body: Value(body),
+        kind: Value(kind),
+        alarmId: Value(alarmId),
+        createdAtUtc: Value(ts),
+        isRead: const Value(false),
+      ),
     );
   }
 }

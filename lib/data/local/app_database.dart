@@ -226,6 +226,9 @@ class AppDatabase extends _$AppDatabase {
       (update(notificationsTable)..where((t) => t.id.equals(id)))
           .write(const NotificationsTableCompanion(isRead: Value(true)));
 
+  Future<void> deleteNotification(String id) =>
+      (delete(notificationsTable)..where((t) => t.id.equals(id))).go();
+
   Future<void> clearNotifications() => delete(notificationsTable).go();
 
   Stream<List<BlockedUsersTableData>> watchBlockedUsers() =>
