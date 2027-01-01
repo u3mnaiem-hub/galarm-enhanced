@@ -262,7 +262,7 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
 
   Future<void> _importFolder({String source = 'u3m'}) async {
     try {
-      const channel = MethodChannel('galarm_enhanced/native');
+      const channel = MethodChannel('com.galarmenhanced/alarm');
       final rawList = await channel.invokeMethod<List<dynamic>>('pickNotesFolder');
       if (rawList == null || rawList.isEmpty) {
         if (mounted) {

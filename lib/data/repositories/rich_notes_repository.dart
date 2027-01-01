@@ -14,7 +14,7 @@ class RichNotesRepository {
   static const _notesKey = 'u3m_rich_notes_v1';
   static const _foldersKey = 'u3m_note_folders_v1';
   static const _lastSyncKey = 'u3m_notes_last_sync_v1';
-  static const _channel = MethodChannel('galarm_enhanced/native');
+  static const _channel = MethodChannel('com.galarmenhanced/alarm');
   static const samsungNotesPkg = 'com.samsung.android.app.notes';
   static const xiaomiNotesPkg = 'com.miui.notes';
 
