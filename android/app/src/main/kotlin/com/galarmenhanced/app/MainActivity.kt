@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
@@ -45,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var stickyNoteChannel: StickyNoteChannel? = null
     private var pendingBackupContent: String? = null
     private var pendingBackupResult: MethodChannel.Result? = null
+    private var pendingFolderImportResult: MethodChannel.Result? = null
     private var pendingOpenVoiceFromWidget: Boolean = false
     private var pendingSharedLocationText: String? = null
     private var voiceMemoRecorder: MediaRecorder? = null
@@ -53,6 +55,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val REQ_SAVE_BACKUP = 2005
+        private const val REQ_PICK_NOTES_FOLDER = 2006
 
         fun scheduleWithAlarmManager(context: Context, payload: JSONObject): Boolean {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -450,6 +453,20 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(ok)
                     }
+                    "pickNotesFolder" -> {
+                        pendingFolderImportResult?.success(emptyList<Map<String, String>>())
+                        pendingFolderImportResult = result
+                        try {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, REQ_PICK_NOTES_FOLDER)
+                        } catch (_: Exception) {
+                            pendingFolderImportResult = null
+                            result.success(emptyList<Map<String, String>>())
+                        }
+                    }
                     "hasLocationPermission" -> {
                         result.success(
                             mapOf(
@@ -554,6 +571,65 @@ class MainActivity : FlutterActivity() {
                 }
             } else {
                 res?.success(false)
+            }
+        } else if (requestCode == REQ_PICK_NOTES_FOLDER) {
+            val res = pendingFolderImportResult
+            pendingFolderImportResult = null
+            val treeUri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (treeUri == null) {
+                res?.success(emptyList<Map<String, String>>())
+                return
+            }
+            Thread {
+                val collected = mutableListOf<Map<String, String>>()
+                try {
+                    val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                    readNotesFromTree(treeUri, rootDocId, collected, 0)
+                } catch (_: Exception) {
+                }
+                runOnUiThread {
+                    res?.success(collected)
+                }
+            }.start()
+        }
+    }
+
+    private fun readNotesFromTree(
+        treeUri: Uri,
+        parentDocId: String,
+        out: MutableList<Map<String, String>>,
+        depth: Int
+    ) {
+        if (depth > 5 || out.size >= 500) return
+        val allowedExts = setOf("txt", "md", "html", "htm", "json")
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext() && out.size < 500) {
+                val docId = cursor.getString(0) ?: continue
+                val name = cursor.getString(1) ?: ""
+                val mime = cursor.getString(2) ?: ""
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    readNotesFromTree(treeUri, docId, out, depth + 1)
+                } else {
+                    val ext = name.substringAfterLast('.', "").lowercase()
+                    if (ext in allowedExts || mime.startsWith("text/")) {
+                        try {
+                            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                            val content = contentResolver.openInputStream(docUri)?.use { input ->
+                                input.bufferedReader(Charsets.UTF_8).readText()
+                            } ?: ""
+                            if (content.isNotBlank()) {
+                                out.add(mapOf("name" to name, "content" to content))
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
             }
         }
     }

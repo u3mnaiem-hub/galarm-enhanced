@@ -262,33 +262,40 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
 
   Future<void> _importFolder({String source = 'u3m'}) async {
     try {
-      final dirPath = await FilePicker.platform.getDirectoryPath();
-      if (dirPath == null || dirPath.trim().isEmpty) return;
-      final dir = Directory(dirPath);
-      if (!await dir.exists()) return;
+      const channel = MethodChannel('galarm_enhanced/native');
+      final rawList = await channel.invokeMethod<List<dynamic>>('pickNotesFolder');
+      if (rawList == null || rawList.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  'No readable note files found in selected folder',
+                  'لم يتم العثور على ملفات ملاحظات مقروءة داخل المجلد المحدد',
+                ),
+              ),
+              backgroundColor: const Color(0xFFD97706),
+            ),
+          );
+        }
+        return;
+      }
 
-      const allowedExts = {'.txt', '.md', '.html', '.htm', '.json', '.sdocx'};
       final repo = ref.read(richNotesRepositoryProvider);
       var totalImported = 0;
-
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
-        if (entity is! File) continue;
-        final lower = entity.path.toLowerCase();
-        final dot = lower.lastIndexOf('.');
-        if (dot < 0 || !allowedExts.contains(lower.substring(dot))) continue;
+      for (final item in rawList) {
+        if (item is! Map) continue;
+        final name = item['name']?.toString() ?? '';
+        final content = item['content']?.toString() ?? '';
+        if (content.trim().isEmpty) continue;
         try {
-          final bytes = await entity.readAsBytes();
-          final text = utf8.decode(bytes, allowMalformed: true);
-          final name = entity.uri.pathSegments.isNotEmpty
-              ? entity.uri.pathSegments.last
-              : '';
           totalImported += await repo.importFromContent(
-            content: text,
+            content: content,
             source: source,
             fileName: name,
           );
         } catch (_) {
-          // Skip unreadable individual files and continue folder batch
+          // Skip unreadable entry and continue
         }
       }
 

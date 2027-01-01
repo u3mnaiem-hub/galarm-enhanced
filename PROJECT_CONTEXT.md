@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2027-01-01 (local):** Fixed Android 11–16 Scoped Storage **Import Folder** failure by replacing `FilePicker.getDirectoryPath()` + `Directory.list()` with native SAF `ACTION_OPEN_DOCUMENT_TREE` + recursive `DocumentsContract` reader on a background thread (`MainActivity.kt` `pickNotesFolder` + `rich_notes_screen.dart`).
 - **2027-01-01 (local):** Added 1-tap **Import Folder** (`_importFolder` via `FilePicker.getDirectoryPath`) to Samsung Notes and Xiaomi Notes bridge cards in `rich_notes_screen.dart` to recursively import all `.txt`/`.md`/`.html`/`.json`/`.sdocx` files at once.
 - **2027-01-01 (local):** Enabled multi-file batch import (`allowMultiple: true`) in `RichNotesScreen._importFile` so all exported Samsung/Xiaomi Notes files can be imported in a single tap.
 - **2027-01-01 (local):** Added live voice dictation + TTS Read Aloud inside **U3m Notes** (`rich_note_editor_screen.dart` dock mic & toolbar speaker, `rich_notes_screen.dart` expandable FAB `_QuickVoiceNoteSheet`) and added native Arabic `SpeechRecognizer` dictation (`🗣️ إملاء صوتي`) side-by-side with audio recording inside widget-launched `StickyNoteCaptureActivity.kt`.
