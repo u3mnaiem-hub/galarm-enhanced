@@ -260,6 +260,76 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     }
   }
 
+  Future<void> _importFolder({String source = 'u3m'}) async {
+    try {
+      final dirPath = await FilePicker.platform.getDirectoryPath();
+      if (dirPath == null || dirPath.trim().isEmpty) return;
+      final dir = Directory(dirPath);
+      if (!await dir.exists()) return;
+
+      const allowedExts = {'.txt', '.md', '.html', '.htm', '.json', '.sdocx'};
+      final repo = ref.read(richNotesRepositoryProvider);
+      var totalImported = 0;
+
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        final lower = entity.path.toLowerCase();
+        final dot = lower.lastIndexOf('.');
+        if (dot < 0 || !allowedExts.contains(lower.substring(dot))) continue;
+        try {
+          final bytes = await entity.readAsBytes();
+          final text = utf8.decode(bytes, allowMalformed: true);
+          final name = entity.uri.pathSegments.isNotEmpty
+              ? entity.uri.pathSegments.last
+              : '';
+          totalImported += await repo.importFromContent(
+            content: text,
+            source: source,
+            fileName: name,
+          );
+        } catch (_) {
+          // Skip unreadable individual files and continue folder batch
+        }
+      }
+
+      await _reload();
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              totalImported > 0
+                  ? context.tr(
+                      'Imported $totalImported note(s) from folder',
+                      'تم استيراد $totalImported ملاحظة من المجلد بنجاح',
+                    )
+                  : context.tr(
+                      'No readable notes found in this folder',
+                      'لم يتم العثور على ملاحظات مقروءة داخل هذا المجلد',
+                    ),
+            ),
+            backgroundColor: totalImported > 0
+                ? const Color(0xFF059669)
+                : const Color(0xFFD97706),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Could not access this folder',
+                'تعذر الوصول إلى هذا المجلد',
+              ),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _importFromClipboard({String source = 'u3m'}) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final raw = data?.text?.trim() ?? '';
@@ -418,6 +488,13 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                         },
                       ),
                       _BridgeAction(
+                        label: context.tr('Import Folder', 'استيراد مجلد'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFolder(source: 'samsung');
+                        },
+                      ),
+                      _BridgeAction(
                         label: context.tr('Paste', 'من الحافظة'),
                         onTap: () {
                           Navigator.pop(ctx);
@@ -450,6 +527,13 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                         onTap: () {
                           Navigator.pop(ctx);
                           _importFile(source: 'xiaomi');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Import Folder', 'استيراد مجلد'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFolder(source: 'xiaomi');
                         },
                       ),
                       _BridgeAction(

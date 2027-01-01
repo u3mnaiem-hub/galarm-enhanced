@@ -64,6 +64,7 @@
 - **CI Test Command (Cloud):** `flutter test test/voice_alarm_parser_test.dart test/voice_engine_selector_test.dart test/recurrence_calculator_test.dart`.
 
 ## 6. Changelog
+- **2027-01-01 (local):** Added 1-tap **Import Folder** (`_importFolder` via `FilePicker.getDirectoryPath`) to Samsung Notes and Xiaomi Notes bridge cards in `rich_notes_screen.dart` to recursively import all `.txt`/`.md`/`.html`/`.json`/`.sdocx` files at once.
 - **2027-01-01 (local):** Enabled multi-file batch import (`allowMultiple: true`) in `RichNotesScreen._importFile` so all exported Samsung/Xiaomi Notes files can be imported in a single tap.
 - **2027-01-01 (local):** Added live voice dictation + TTS Read Aloud inside **U3m Notes** (`rich_note_editor_screen.dart` dock mic & toolbar speaker, `rich_notes_screen.dart` expandable FAB `_QuickVoiceNoteSheet`) and added native Arabic `SpeechRecognizer` dictation (`🗣️ إملاء صوتي`) side-by-side with audio recording inside widget-launched `StickyNoteCaptureActivity.kt`.
 - **2027-01-01 (local):** Added **U3m Notes** Samsung Notes-style liquid glass suite (`rich_note.dart`, `rich_notes_repository.dart`, `rich_notes_screen.dart`, `rich_note_editor_screen.dart`) with folders, tags, checklists, handwriting sketch pad, gallery/camera images, pin/lock/archive/trash, Samsung & Xiaomi Notes Share/File/Clipboard import-export bridge (`MainActivity.kt` `shareFile`/`shareTextToApp`/`openExternalApp`), optional Firebase sync, 1-tap `AlarmsTab` AppBar button, and two-way Alarm↔Note linking (`alarm.dart`, `alarm_editor_screen.dart`).
