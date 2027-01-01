@@ -327,6 +327,15 @@ class RichNotesRepository {
       fallbackTitle: fallback,
       folder: folder,
     );
+    final dupKeyTitle = note.displayTitle.trim().toLowerCase();
+    final dupKeyBody = note.body.trim();
+    final alreadyExists = existing.any(
+      (n) =>
+          !n.isTrashed &&
+          n.displayTitle.trim().toLowerCase() == dupKeyTitle &&
+          n.body.trim() == dupKeyBody,
+    );
+    if (alreadyExists) return 0;
     existing.insert(0, note);
     await _persist(existing);
     await markSyncedNow();

@@ -197,21 +197,39 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     }
   }
 
+  static bool _isZipBinary(List<int> bytes) =>
+      bytes.length >= 4 &&
+      bytes[0] == 0x50 &&
+      bytes[1] == 0x4B &&
+      bytes[2] == 0x03 &&
+      bytes[3] == 0x04;
+
   Future<void> _importFile({String source = 'u3m'}) async {
     try {
+      // FileType.any prevents Samsung One UI from graying out .md / .txt files
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+        type: FileType.any,
         allowMultiple: true,
-        allowedExtensions: ['txt', 'md', 'html', 'htm', 'json', 'sdocx'],
       );
       if (result == null || result.files.isEmpty) return;
       final repo = ref.read(richNotesRepositoryProvider);
+      const allowedExts = {'.txt', '.md', '.html', '.htm', '.json', '.sdocx'};
       var totalImported = 0;
+      var skippedBinary = 0;
       for (final picked in result.files) {
         final path = picked.path;
         if (path == null) continue;
+        final lowerName = picked.name.toLowerCase();
+        final dot = lowerName.lastIndexOf('.');
+        if (dot >= 0 && !allowedExts.contains(lowerName.substring(dot))) {
+          continue;
+        }
         try {
           final bytes = await File(path).readAsBytes();
+          if (_isZipBinary(bytes)) {
+            skippedBinary++;
+            continue;
+          }
           final text = utf8.decode(bytes, allowMalformed: true);
           totalImported += await repo.importFromContent(
             content: text,
@@ -224,19 +242,28 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
       }
       await _reload();
       if (mounted) {
+        final msg = totalImported > 0
+            ? (skippedBinary > 0
+                ? context.tr(
+                    'Imported $totalImported note(s) (skipped $skippedBinary binary .sdocx)',
+                    'تم استيراد $totalImported ملاحظة (تخطّي $skippedBinary ملف .sdocx ثنائي)',
+                  )
+                : context.tr(
+                    'Imported $totalImported note(s) successfully',
+                    'تم استيراد $totalImported ملاحظة بنجاح',
+                  ))
+            : (skippedBinary > 0
+                ? context.tr(
+                    'Export Samsung Notes as TXT (not SDOCX) to import cleanly',
+                    'صدّر ملاحظات سامسونج بصيغة TXT وليس SDOCX للاستيراد السليم',
+                  )
+                : context.tr(
+                    'No new readable notes found in selected files',
+                    'لم يتم العثور على ملاحظات جديدة مقروءة في الملفات المحددة',
+                  ));
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
-            content: Text(
-              totalImported > 0
-                  ? context.tr(
-                      'Imported $totalImported note(s) successfully',
-                      'تم استيراد $totalImported ملاحظة بنجاح',
-                    )
-                  : context.tr(
-                      'No readable notes found in selected files',
-                      'لم يتم العثور على ملاحظات مقروءة في الملفات المحددة',
-                    ),
-            ),
+            content: Text(msg),
             backgroundColor: totalImported > 0
                 ? const Color(0xFF059669)
                 : const Color(0xFFD97706),
@@ -263,8 +290,35 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
   Future<void> _importFolder({String source = 'u3m'}) async {
     try {
       const channel = MethodChannel('com.galarmenhanced/alarm');
-      final rawList = await channel.invokeMethod<List<dynamic>>('pickNotesFolder');
-      if (rawList == null || rawList.isEmpty) {
+      final batchPath = await channel.invokeMethod<String>('pickNotesFolder');
+      // User pressed Cancel
+      if (batchPath == null) return;
+      if (batchPath.trim().isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  'Could not read selected folder',
+                  'تعذر قراءة المجلد المحدد',
+                ),
+              ),
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+          );
+        }
+        return;
+      }
+
+      final batchFile = File(batchPath);
+      if (!await batchFile.exists()) return;
+      final rawJson = await batchFile.readAsString(encoding: utf8);
+      try {
+        await batchFile.delete();
+      } catch (_) {}
+
+      final rawList = jsonDecode(rawJson) as List<dynamic>;
+      if (rawList.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             SnackBar(
@@ -306,17 +360,17 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
             content: Text(
               totalImported > 0
                   ? context.tr(
-                      'Imported $totalImported note(s) from folder',
-                      'تم استيراد $totalImported ملاحظة من المجلد بنجاح',
+                      'Imported $totalImported new note(s) from folder',
+                      'تم استيراد $totalImported ملاحظة جديدة من المجلد بنجاح',
                     )
                   : context.tr(
-                      'No readable notes found in this folder',
-                      'لم يتم العثور على ملاحظات مقروءة داخل هذا المجلد',
+                      'All notes in this folder are already imported',
+                      'كل ملاحظات هذا المجلد مستوردة بالفعل',
                     ),
             ),
             backgroundColor: totalImported > 0
                 ? const Color(0xFF059669)
-                : const Color(0xFFD97706),
+                : const Color(0xFF0EA5E9),
           ),
         );
       }

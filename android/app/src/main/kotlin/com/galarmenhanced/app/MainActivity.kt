@@ -37,6 +37,7 @@ import com.galarmenhanced.app.voice.VoiceAssistantChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -454,7 +455,7 @@ class MainActivity : FlutterActivity() {
                         result.success(ok)
                     }
                     "pickNotesFolder" -> {
-                        pendingFolderImportResult?.success(emptyList<Map<String, String>>())
+                        pendingFolderImportResult?.success(null)
                         pendingFolderImportResult = result
                         try {
                             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
@@ -464,7 +465,7 @@ class MainActivity : FlutterActivity() {
                             startActivityForResult(intent, REQ_PICK_NOTES_FOLDER)
                         } catch (_: Exception) {
                             pendingFolderImportResult = null
-                            result.success(emptyList<Map<String, String>>())
+                            result.error("PICK_FAILED", "Could not open folder picker", null)
                         }
                     }
                     "hasLocationPermission" -> {
@@ -577,18 +578,22 @@ class MainActivity : FlutterActivity() {
             pendingFolderImportResult = null
             val treeUri = if (resultCode == Activity.RESULT_OK) data?.data else null
             if (treeUri == null) {
-                res?.success(emptyList<Map<String, String>>())
+                res?.success(null)
                 return
             }
             Thread {
-                val collected = mutableListOf<Map<String, String>>()
+                val arr = JSONArray()
+                var outPath = ""
                 try {
                     val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-                    readNotesFromTree(treeUri, rootDocId, collected, 0)
+                    readNotesFromTree(treeUri, rootDocId, arr, 0)
+                    val outFile = File(cacheDir, "imported_notes_batch.json")
+                    outFile.writeText(arr.toString(), Charsets.UTF_8)
+                    outPath = outFile.absolutePath
                 } catch (_: Exception) {
                 }
                 runOnUiThread {
-                    res?.success(collected)
+                    res?.success(outPath)
                 }
             }.start()
         }
@@ -597,10 +602,10 @@ class MainActivity : FlutterActivity() {
     private fun readNotesFromTree(
         treeUri: Uri,
         parentDocId: String,
-        out: MutableList<Map<String, String>>,
+        out: JSONArray,
         depth: Int
     ) {
-        if (depth > 5 || out.size >= 500) return
+        if (depth > 5 || out.length() >= 1000) return
         val allowedExts = setOf("txt", "md", "html", "htm", "json")
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
         val projection = arrayOf(
@@ -609,7 +614,7 @@ class MainActivity : FlutterActivity() {
             DocumentsContract.Document.COLUMN_MIME_TYPE
         )
         contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-            while (cursor.moveToNext() && out.size < 500) {
+            while (cursor.moveToNext() && out.length() < 1000) {
                 val docId = cursor.getString(0) ?: continue
                 val name = cursor.getString(1) ?: ""
                 val mime = cursor.getString(2) ?: ""
@@ -620,11 +625,26 @@ class MainActivity : FlutterActivity() {
                     if (ext in allowedExts || mime.startsWith("text/")) {
                         try {
                             val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-                            val content = contentResolver.openInputStream(docUri)?.use { input ->
-                                input.bufferedReader(Charsets.UTF_8).readText()
-                            } ?: ""
+                            val bytes = contentResolver.openInputStream(docUri)?.use { input ->
+                                input.readBytes()
+                            } ?: continue
+                            // Skip binary ZIP/SDOCX files (magic bytes PK\x03\x04)
+                            if (bytes.size >= 4 &&
+                                bytes[0] == 0x50.toByte() &&
+                                bytes[1] == 0x4B.toByte() &&
+                                bytes[2] == 0x03.toByte() &&
+                                bytes[3] == 0x04.toByte()
+                            ) {
+                                continue
+                            }
+                            val content = String(bytes, Charsets.UTF_8)
                             if (content.isNotBlank()) {
-                                out.add(mapOf("name" to name, "content" to content))
+                                out.put(
+                                    JSONObject().apply {
+                                        put("name", name)
+                                        put("content", content)
+                                    }
+                                )
                             }
                         } catch (_: Exception) {
                         }
