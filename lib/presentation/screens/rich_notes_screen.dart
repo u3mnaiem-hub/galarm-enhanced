@@ -1699,7 +1699,7 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
     });
     await _voice.startListening(
       language: context.isAr ? 'ar-EG' : 'en-US',
-      preferOffline: false,
+      engine: 'online',
     );
   }
 

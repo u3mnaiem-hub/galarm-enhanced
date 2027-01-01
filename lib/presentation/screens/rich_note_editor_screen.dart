@@ -185,7 +185,7 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
     });
     await _voice.startListening(
       language: isAr ? 'ar-EG' : 'en-US',
-      preferOffline: false,
+      engine: 'online',
     );
   }
 
