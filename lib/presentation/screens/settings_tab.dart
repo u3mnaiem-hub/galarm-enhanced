@@ -18,6 +18,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import 'help_screen.dart';
 import 'phone_auth_screen.dart';
+import 'rich_notes_settings_screen.dart';
 import 'saved_places_screen.dart';
 import 'sticky_notes_screen.dart';
 
@@ -1052,6 +1053,61 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                         builder: (_) => const StickyNotesScreen()),
+                  );
+                },
+              ),
+            ),
+          ),
+          // U3m Notes Settings Card
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Card(
+              elevation: 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: const Color(0xFF0EA5E9).withOpacity(0.55),
+                  width: 1.2,
+                ),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.auto_stories_rounded,
+                    color: Color(0xFF0284C7),
+                    size: 24,
+                  ),
+                ),
+                title: Text(
+                  context.tr(
+                    'U3m Notes Settings',
+                    'إعدادات ملاحظات U3m Notes',
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Theme color, layout, sort order, font size & glass blur',
+                    'لون الثيم وطريقة العرض والترتيب وحجم الخط والتعتيم الزجاجي',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RichNotesSettingsScreen(),
+                    ),
                   );
                 },
               ),

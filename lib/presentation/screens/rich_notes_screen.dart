@@ -16,6 +16,7 @@ import '../../l10n/tr.dart';
 import '../providers/app_providers.dart';
 import 'alarm_editor_screen.dart';
 import 'rich_note_editor_screen.dart';
+import 'rich_notes_settings_screen.dart';
 
 class RichNotesScreen extends ConsumerStatefulWidget {
   final bool pickMode;
@@ -44,6 +45,7 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
   bool _loading = true;
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
+  RichNotesPrefs _notesPrefs = const RichNotesPrefs();
   DateTime? _lastSync;
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -60,6 +62,7 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
   }
 
   Future<void> _initLoad() async {
+    final prefs = await RichNotesPrefs.load();
     final repo = ref.read(richNotesRepositoryProvider);
     if (widget.initialImportedText != null &&
         widget.initialImportedText!.trim().isNotEmpty) {
@@ -68,7 +71,27 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
         source: widget.initialImportSource,
       );
     }
+    if (mounted) {
+      setState(() {
+        _notesPrefs = prefs;
+        _gridView = prefs.defaultGridView;
+        _sortMode = prefs.defaultSort;
+      });
+    }
     await _reload();
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const RichNotesSettingsScreen()),
+    );
+    final prefs = await RichNotesPrefs.load();
+    if (!mounted) return;
+    setState(() {
+      _notesPrefs = prefs;
+      _gridView = prefs.defaultGridView;
+      _sortMode = prefs.defaultSort;
+    });
   }
 
   Future<void> _reload() async {
@@ -1158,11 +1181,22 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                                           'Sync / Import / Export',
                                           'المزامنة والاستيراد والتصدير',
                                         ),
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.sync_rounded,
-                                          color: Color(0xFF38BDF8),
+                                          color: _notesPrefs.accentColor,
                                         ),
                                         onPressed: _showSyncCenter,
+                                      ),
+                                      IconButton(
+                                        tooltip: context.tr(
+                                          'Notes Settings',
+                                          'إعدادات الملاحظات',
+                                        ),
+                                        icon: Icon(
+                                          Icons.settings_outlined,
+                                          color: textPrimary,
+                                        ),
+                                        onPressed: _openSettings,
                                       ),
                                 IconButton(
                                   tooltip: context.tr(
@@ -1513,7 +1547,7 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                   ],
                   FloatingActionButton(
                     heroTag: 'u3m_notes_main_fab',
-                    backgroundColor: const Color(0xFF0EA5E9),
+                    backgroundColor: _notesPrefs.accentColor,
                     foregroundColor: Colors.white,
                     elevation: 8,
                     onPressed: () {
