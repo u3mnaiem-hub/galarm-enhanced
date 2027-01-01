@@ -42,6 +42,8 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
   bool _gridView = true;
   bool _fabExpanded = false;
   bool _loading = true;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
   DateTime? _lastSync;
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -704,6 +706,19 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                ListTile(
+                  leading: const Icon(
+                    Icons.checklist_rtl_rounded,
+                    color: Color(0xFF0EA5E9),
+                  ),
+                  title: Text(
+                    context.tr('Select multiple', 'تحديد متعدد / الكل'),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _enterSelectionMode(note.id);
+                  },
+                ),
                 if (note.isTrashed) ...[
                   ListTile(
                     leading: const Icon(Icons.restore_from_trash_rounded,
@@ -842,6 +857,136 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     );
   }
 
+  void _enterSelectionMode([String? initialId]) {
+    setState(() {
+      _selectionMode = true;
+      _fabExpanded = false;
+      if (initialId != null) _selectedIds.add(initialId);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelectNote(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<RichNote> visible) {
+    final allSelected =
+        visible.isNotEmpty && visible.every((n) => _selectedIds.contains(n.id));
+    setState(() {
+      if (allSelected) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds.addAll(visible.map((n) => n.id));
+      }
+    });
+  }
+
+  List<RichNote> _selectedNotesFrom(List<RichNote> visible) =>
+      visible.where((n) => _selectedIds.contains(n.id)).toList();
+
+  Future<void> _bulkPin(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    final shouldPin = selected.any((n) => !n.isPinned);
+    for (final n in selected) {
+      await repo.save(n.copyWith(isPinned: shouldPin));
+    }
+    _exitSelectionMode();
+    await _reload();
+  }
+
+  Future<void> _bulkArchive(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    final shouldArchive = selected.any((n) => !n.isArchived);
+    for (final n in selected) {
+      await repo.save(n.copyWith(isArchived: shouldArchive));
+    }
+    _exitSelectionMode();
+    await _reload();
+  }
+
+  Future<void> _bulkMoveToFolder(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final pickedFolder = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(context.tr('Move to Folder', 'نقل إلى مجلد')),
+        children: _folders
+            .map(
+              (f) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, f),
+                child: Row(
+                  children: [
+                    const Icon(Icons.folder_outlined, size: 18),
+                    const SizedBox(width: 10),
+                    Text(f, style: const TextStyle(fontSize: 14)),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (pickedFolder == null) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    for (final n in selected) {
+      await repo.save(n.copyWith(folder: pickedFolder));
+    }
+    _exitSelectionMode();
+    await _reload();
+  }
+
+  Future<void> _bulkRestore(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    for (final n in selected) {
+      await repo.restoreFromTrash(n.id);
+    }
+    _exitSelectionMode();
+    await _reload();
+  }
+
+  Future<void> _bulkDelete(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final inTrash = _selectedFilter == 'trash';
+    final repo = ref.read(richNotesRepositoryProvider);
+    for (final n in selected) {
+      if (inTrash) {
+        await repo.deletePermanently(n.id);
+      } else {
+        await repo.moveToTrash(n.id);
+      }
+    }
+    _exitSelectionMode();
+    await _reload();
+  }
+
+  Future<void> _bulkExport(List<RichNote> selected) async {
+    if (selected.isEmpty) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    final combined = selected.map((n) => n.toPlainText()).join('\n\n====================\n\n');
+    await repo.shareTextToApp(
+      title: 'U3m Notes (${selected.length})',
+      text: combined,
+    );
+    _exitSelectionMode();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -907,58 +1052,118 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                         ),
                         child: Column(
                           children: [
-                            Row(
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.arrow_back_ios_new_rounded,
-                                    color: textPrimary,
-                                    size: 20,
-                                  ),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                            _selectionMode
+                                ? Row(
                                     children: [
-                                      Text(
-                                        widget.pickMode
-                                            ? context.tr(
-                                                'Select Note for Alarm',
-                                                'اختر ملاحظة لربطها بالمنبّه',
-                                              )
-                                            : context.tr(
-                                                'U3m Notes',
-                                                'ملاحظات U3m',
-                                              ),
-                                        style: TextStyle(
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w900,
-                                          color: textPrimary,
+                                      IconButton(
+                                        icon: Icon(Icons.close_rounded,
+                                            color: textPrimary),
+                                        onPressed: _exitSelectionMode,
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          context.tr(
+                                            '${_selectedIds.length} selected',
+                                            'تم تحديد ${_selectedIds.length}',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 17.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: textPrimary,
+                                          ),
                                         ),
                                       ),
-                                      Text(
-                                        '$totalActive ${context.tr('notes', 'ملاحظة')}  •  Samsung & Xiaomi Bridge',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: textMuted,
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            _toggleSelectAll(notes),
+                                        icon: Icon(
+                                          notes.isNotEmpty &&
+                                                  notes.every((n) =>
+                                                      _selectedIds
+                                                          .contains(n.id))
+                                              ? Icons.deselect_rounded
+                                              : Icons.select_all_rounded,
+                                          color: const Color(0xFF0EA5E9),
+                                        ),
+                                        label: Text(
+                                          notes.isNotEmpty &&
+                                                  notes.every((n) =>
+                                                      _selectedIds
+                                                          .contains(n.id))
+                                              ? context.tr('None', 'إلغاء الكل')
+                                              : context.tr('All', 'تحديد الكل'),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0EA5E9),
+                                          ),
                                         ),
                                       ),
                                     ],
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: context.tr(
-                                    'Sync / Import / Export',
-                                    'المزامنة والاستيراد والتصدير',
-                                  ),
-                                  icon: Icon(
-                                    Icons.sync_rounded,
-                                    color: const Color(0xFF38BDF8),
-                                  ),
-                                  onPressed: _showSyncCenter,
-                                ),
+                                  )
+                                : Row(
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: textPrimary,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => Navigator.pop(context),
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              widget.pickMode
+                                                  ? context.tr(
+                                                      'Select Note for Alarm',
+                                                      'اختر ملاحظة لربطها بالمنبّه',
+                                                    )
+                                                  : context.tr(
+                                                      'U3m Notes',
+                                                      'ملاحظات U3m',
+                                                    ),
+                                              style: TextStyle(
+                                                fontSize: 19,
+                                                fontWeight: FontWeight.w900,
+                                                color: textPrimary,
+                                              ),
+                                            ),
+                                            Text(
+                                              '$totalActive ${context.tr('notes', 'ملاحظة')}  •  Samsung & Xiaomi Bridge',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: textMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (!widget.pickMode && notes.isNotEmpty)
+                                        IconButton(
+                                          tooltip: context.tr(
+                                            'Select notes',
+                                            'تحديد ملاحظات',
+                                          ),
+                                          icon: Icon(
+                                            Icons.checklist_rtl_rounded,
+                                            color: textPrimary,
+                                          ),
+                                          onPressed: _enterSelectionMode,
+                                        ),
+                                      IconButton(
+                                        tooltip: context.tr(
+                                          'Sync / Import / Export',
+                                          'المزامنة والاستيراد والتصدير',
+                                        ),
+                                        icon: const Icon(
+                                          Icons.sync_rounded,
+                                          color: Color(0xFF38BDF8),
+                                        ),
+                                        onPressed: _showSyncCenter,
+                                      ),
                                 IconButton(
                                   tooltip: context.tr(
                                     'Toggle Grid / List',
@@ -1267,64 +1472,159 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
             ),
           ),
 
-          // Expandable Floating Action Buttons
-          Positioned(
-            bottom: 20,
-            right: 18,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (_fabExpanded) ...[
-                  _MiniFab(
-                    icon: Icons.mic_rounded,
-                    label: context.tr('Voice Note', 'ملاحظة بالصوت'),
-                    color: const Color(0xFFDC2626),
-                    onTap: _openQuickVoiceNote,
+          // Raised Expandable Floating Action Buttons OR Multi-Select Bulk Action Bar
+          if (!_selectionMode)
+            Positioned(
+              bottom: MediaQuery.of(context).viewPadding.bottom + 24,
+              right: 18,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (_fabExpanded) ...[
+                    _MiniFab(
+                      icon: Icons.mic_rounded,
+                      label: context.tr('Voice Note', 'ملاحظة بالصوت'),
+                      color: const Color(0xFFDC2626),
+                      onTap: _openQuickVoiceNote,
+                    ),
+                    const SizedBox(height: 10),
+                    _MiniFab(
+                      icon: Icons.draw_rounded,
+                      label: context.tr('Sketch', 'رسم يدوي'),
+                      color: const Color(0xFF8B5CF6),
+                      onTap: () => _openEditor(sketch: true),
+                    ),
+                    const SizedBox(height: 10),
+                    _MiniFab(
+                      icon: Icons.checklist_rounded,
+                      label: context.tr('Checklist', 'قائمة مهام'),
+                      color: const Color(0xFF10B981),
+                      onTap: () => _openEditor(checklist: true),
+                    ),
+                    const SizedBox(height: 10),
+                    _MiniFab(
+                      icon: Icons.edit_note_rounded,
+                      label: context.tr('Text Note', 'ملاحظة نصية'),
+                      color: const Color(0xFF0EA5E9),
+                      onTap: () => _openEditor(),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  FloatingActionButton(
+                    heroTag: 'u3m_notes_main_fab',
+                    backgroundColor: const Color(0xFF0EA5E9),
+                    foregroundColor: Colors.white,
+                    elevation: 8,
+                    onPressed: () {
+                      if (widget.pickMode) {
+                        _openEditor();
+                      } else {
+                        setState(() => _fabExpanded = !_fabExpanded);
+                      }
+                    },
+                    child: Icon(
+                      _fabExpanded ? Icons.close_rounded : Icons.add_rounded,
+                      size: 30,
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  _MiniFab(
-                    icon: Icons.draw_rounded,
-                    label: context.tr('Sketch', 'رسم يدوي'),
-                    color: const Color(0xFF8B5CF6),
-                    onTap: () => _openEditor(sketch: true),
-                  ),
-                  const SizedBox(height: 10),
-                  _MiniFab(
-                    icon: Icons.checklist_rounded,
-                    label: context.tr('Checklist', 'قائمة مهام'),
-                    color: const Color(0xFF10B981),
-                    onTap: () => _openEditor(checklist: true),
-                  ),
-                  const SizedBox(height: 10),
-                  _MiniFab(
-                    icon: Icons.edit_note_rounded,
-                    label: context.tr('Text Note', 'ملاحظة نصية'),
-                    color: const Color(0xFF0EA5E9),
-                    onTap: () => _openEditor(),
-                  ),
-                  const SizedBox(height: 12),
                 ],
-                FloatingActionButton(
-                  heroTag: 'u3m_notes_main_fab',
-                  backgroundColor: const Color(0xFF0EA5E9),
-                  foregroundColor: Colors.white,
-                  elevation: 8,
-                  onPressed: () {
-                    if (widget.pickMode) {
-                      _openEditor();
-                    } else {
-                      setState(() => _fabExpanded = !_fabExpanded);
-                    }
-                  },
-                  child: Icon(
-                    _fabExpanded ? Icons.close_rounded : Icons.add_rounded,
-                    size: 30,
+              ),
+            )
+          else
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).viewPadding.bottom + 20,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (isDark ? const Color(0xFF0F172A) : Colors.white)
+                          .withOpacity(isDark ? 0.84 : 0.90),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(isDark ? 0.24 : 0.92),
+                        width: 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.45 : 0.14),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: _selectedFilter == 'trash'
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _BulkBtn(
+                                icon: Icons.restore_from_trash_rounded,
+                                label: context.tr('Restore', 'استعادة'),
+                                color: const Color(0xFF10B981),
+                                onTap: () =>
+                                    _bulkRestore(_selectedNotesFrom(notes)),
+                              ),
+                              _BulkBtn(
+                                icon: Icons.delete_forever_rounded,
+                                label: context.tr('Delete', 'حذف نهائي'),
+                                color: const Color(0xFFEF4444),
+                                onTap: () =>
+                                    _bulkDelete(_selectedNotesFrom(notes)),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _BulkBtn(
+                                icon: Icons.push_pin_rounded,
+                                label: context.tr('Pin', 'تثبيت'),
+                                color: const Color(0xFF0EA5E9),
+                                onTap: () =>
+                                    _bulkPin(_selectedNotesFrom(notes)),
+                              ),
+                              _BulkBtn(
+                                icon: Icons.drive_file_move_outlined,
+                                label: context.tr('Folder', 'مجلد'),
+                                color: const Color(0xFF8B5CF6),
+                                onTap: () => _bulkMoveToFolder(
+                                    _selectedNotesFrom(notes)),
+                              ),
+                              _BulkBtn(
+                                icon: Icons.archive_outlined,
+                                label: context.tr('Archive', 'أرشفة'),
+                                color: const Color(0xFFF59E0B),
+                                onTap: () =>
+                                    _bulkArchive(_selectedNotesFrom(notes)),
+                              ),
+                              _BulkBtn(
+                                icon: Icons.ios_share_rounded,
+                                label: context.tr('Share', 'مشاركة'),
+                                color: const Color(0xFF10B981),
+                                onTap: () =>
+                                    _bulkExport(_selectedNotesFrom(notes)),
+                              ),
+                              _BulkBtn(
+                                icon: Icons.delete_outline_rounded,
+                                label: context.tr('Trash', 'حذف'),
+                                color: const Color(0xFFEF4444),
+                                onTap: () =>
+                                    _bulkDelete(_selectedNotesFrom(notes)),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1358,16 +1658,25 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     final accent = note.accentColor;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
+    final isSelected = _selectionMode && _selectedIds.contains(note.id);
 
     return GestureDetector(
       onTap: () {
-        if (widget.pickMode) {
+        if (_selectionMode) {
+          _toggleSelectNote(note.id);
+        } else if (widget.pickMode) {
           Navigator.pop(context, note);
         } else {
           _openEditor(note: note);
         }
       },
-      onLongPress: () => _showNoteActions(note),
+      onLongPress: () {
+        if (_selectionMode) {
+          _toggleSelectNote(note.id);
+        } else {
+          _showNoteActions(note);
+        }
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: BackdropFilter(
@@ -1378,22 +1687,29 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: isDark
+                colors: isSelected
                     ? [
-                        accent.withOpacity(0.18),
-                        const Color(0xFF0F172A).withOpacity(0.66),
+                        const Color(0xFF0EA5E9).withOpacity(isDark ? 0.34 : 0.24),
+                        const Color(0xFF0284C7).withOpacity(isDark ? 0.24 : 0.14),
                       ]
-                    : [
-                        Colors.white.withOpacity(0.84),
-                        accent.withOpacity(0.10),
-                      ],
+                    : (isDark
+                        ? [
+                            accent.withOpacity(0.18),
+                            const Color(0xFF0F172A).withOpacity(0.66),
+                          ]
+                        : [
+                            Colors.white.withOpacity(0.84),
+                            accent.withOpacity(0.10),
+                          ]),
               ),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: note.isPinned
-                    ? accent.withOpacity(0.75)
-                    : Colors.white.withOpacity(isDark ? 0.20 : 0.92),
-                width: note.isPinned ? 1.8 : 1.2,
+                color: isSelected
+                    ? const Color(0xFF0EA5E9)
+                    : (note.isPinned
+                        ? accent.withOpacity(0.75)
+                        : Colors.white.withOpacity(isDark ? 0.20 : 0.92)),
+                width: isSelected ? 2.4 : (note.isPinned ? 1.8 : 1.2),
               ),
               boxShadow: [
                 BoxShadow(
@@ -1409,15 +1725,28 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
+                    if (_selectionMode) ...[
+                      Icon(
+                        isSelected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: isSelected
+                            ? const Color(0xFF0EA5E9)
+                            : textMuted,
                       ),
-                    ),
-                    const SizedBox(width: 6),
+                      const SizedBox(width: 6),
+                    ] else ...[
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Text(
                         note.folder,
@@ -1966,6 +2295,46 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BulkBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _BulkBtn({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: color),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.8,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ],
         ),
       ),
     );

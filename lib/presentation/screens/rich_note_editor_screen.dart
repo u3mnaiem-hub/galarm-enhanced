@@ -1051,93 +1051,89 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
               ),
             ),
 
-            // Floating Glass Bottom Toolbar (Samsung Notes style)
+            // Floating Glass Bottom Toolbar (Samsung Notes style, raised above Android nav bar)
             Positioned(
               left: 16,
               right: 16,
-              bottom: 14,
-              child: SafeArea(
-                top: false,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+              bottom: MediaQuery.of(context).viewPadding.bottom + 22,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (isDark ? const Color(0xFF0F172A) : Colors.white)
+                          .withOpacity(isDark ? 0.78 : 0.86),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(isDark ? 0.24 : 0.94),
+                        width: 1.4,
                       ),
-                      decoration: BoxDecoration(
-                        color: (isDark ? const Color(0xFF0F172A) : Colors.white)
-                            .withOpacity(isDark ? 0.72 : 0.80),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color:
-                              Colors.white.withOpacity(isDark ? 0.22 : 0.92),
-                          width: 1.4,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.48 : 0.14),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(isDark ? 0.45 : 0.12),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _DockBtn(
-                            icon: _isListening
-                                ? Icons.stop_circle_rounded
-                                : Icons.mic_rounded,
-                            label: _isListening
-                                ? context.tr('Stop', 'إيقاف')
-                                : context.tr('Voice', 'إملاء'),
-                            active: true,
-                            color: _isListening
-                                ? const Color(0xFFEF4444)
-                                : const Color(0xFFDC2626),
-                            onTap: _toggleDictation,
-                          ),
-                          _DockBtn(
-                            icon: Icons.checklist_rounded,
-                            label: context.tr('List', 'قائمة'),
-                            active: _isChecklistMode,
-                            color: accent,
-                            onTap: () => setState(() {
-                              _isChecklistMode = !_isChecklistMode;
-                              _dirty = true;
-                            }),
-                          ),
-                          _DockBtn(
-                            icon: Icons.draw_rounded,
-                            label: context.tr('Draw', 'رسم'),
-                            active: _strokes.isNotEmpty,
-                            color: accent,
-                            onTap: _openSketchPad,
-                          ),
-                          _DockBtn(
-                            icon: Icons.image_outlined,
-                            label: context.tr('Photo', 'صورة'),
-                            color: accent,
-                            onTap: () => _addImage(ImageSource.gallery),
-                          ),
-                          _DockBtn(
-                            icon: Icons.camera_alt_outlined,
-                            label: context.tr('Camera', 'كاميرا'),
-                            color: accent,
-                            onTap: () => _addImage(ImageSource.camera),
-                          ),
-                          _DockBtn(
-                            icon: Icons.check_circle_rounded,
-                            label: context.tr('Save', 'حفظ'),
-                            active: true,
-                            color: const Color(0xFF10B981),
-                            onTap: () => _persist(silent: false),
-                          ),
-                        ],
-                      ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _DockBtn(
+                          icon: _isListening
+                              ? Icons.stop_circle_rounded
+                              : Icons.mic_rounded,
+                          label: _isListening
+                              ? context.tr('Stop', 'إيقاف')
+                              : context.tr('Voice', 'إملاء'),
+                          active: true,
+                          color: _isListening
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFFDC2626),
+                          onTap: _toggleDictation,
+                        ),
+                        _DockBtn(
+                          icon: Icons.checklist_rounded,
+                          label: context.tr('List', 'قائمة'),
+                          active: _isChecklistMode,
+                          color: accent,
+                          onTap: () => setState(() {
+                            _isChecklistMode = !_isChecklistMode;
+                            _dirty = true;
+                          }),
+                        ),
+                        _DockBtn(
+                          icon: Icons.draw_rounded,
+                          label: context.tr('Draw', 'رسم'),
+                          active: _strokes.isNotEmpty,
+                          color: accent,
+                          onTap: _openSketchPad,
+                        ),
+                        _DockBtn(
+                          icon: Icons.image_outlined,
+                          label: context.tr('Photo', 'صورة'),
+                          color: accent,
+                          onTap: () => _addImage(ImageSource.gallery),
+                        ),
+                        _DockBtn(
+                          icon: Icons.camera_alt_outlined,
+                          label: context.tr('Camera', 'كاميرا'),
+                          color: accent,
+                          onTap: () => _addImage(ImageSource.camera),
+                        ),
+                        _DockBtn(
+                          icon: Icons.check_circle_rounded,
+                          label: context.tr('Save', 'حفظ'),
+                          active: true,
+                          color: const Color(0xFF10B981),
+                          onTap: () => _persist(silent: false),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1147,49 +1143,46 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
               Positioned(
                 left: 24,
                 right: 24,
-                bottom: 92,
-                child: SafeArea(
-                  top: false,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDC2626).withOpacity(0.92),
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFDC2626).withOpacity(0.45),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.mic_rounded,
-                            color: Colors.white, size: 19),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _liveDictation.isNotEmpty
-                                ? _liveDictation
-                                : context.tr(
-                                    'Listening... speak now',
-                                    'جاري الاستماع... تكلّم الآن',
-                                  ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                bottom: MediaQuery.of(context).viewPadding.bottom + 98,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDC2626).withOpacity(0.92),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFDC2626).withOpacity(0.45),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.mic_rounded,
+                          color: Colors.white, size: 19),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _liveDictation.isNotEmpty
+                              ? _liveDictation
+                              : context.tr(
+                                  'Listening... speak now',
+                                  'جاري الاستماع... تكلّم الآن',
+                                ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
