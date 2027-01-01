@@ -161,24 +161,28 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     final folder = _selectedFilter.startsWith('folder:')
         ? _selectedFilter.substring(7)
         : 'General';
-    final spoken = await showModalBottomSheet<String>(
+    final result = await showModalBottomSheet<({String text, bool edit})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const _QuickVoiceNoteSheet(),
     );
-    if (spoken == null || spoken.trim().isEmpty || !mounted) return;
+    if (result == null || result.text.trim().isEmpty || !mounted) return;
     final repo = ref.read(richNotesRepositoryProvider);
-    final count = await repo.importFromContent(
-      content: spoken.trim(),
+    final now = DateTime.now().toUtc();
+    final newNote = RichNote(
+      id: 'voice_${now.millisecondsSinceEpoch}',
+      title: '',
+      body: result.text.trim(),
+      folder: folder,
       source: 'u3m',
-      fileName: '',
+      createdAtUtc: now,
+      updatedAtUtc: now,
     );
-    if (folder != 'General' && count > 0) {
-      final all = await repo.loadAll();
-      if (all.isNotEmpty) {
-        await repo.save(all.first.copyWith(folder: folder));
-      }
+    await repo.save(newNote);
+    if (result.edit && mounted) {
+      await _openEditor(note: newNote);
+      return;
     }
     await _reload();
     if (mounted) {
@@ -2267,9 +2271,18 @@ class _QuickVoiceNoteSheet extends StatefulWidget {
 class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
   final NativeVoiceChannel _voice = NativeVoiceChannel();
   StreamSubscription<VoiceEvent>? _sub;
+  Timer? _restartTimer;
   bool _listening = false;
-  String _transcript = '';
+  bool _wantContinuous = false;
+  String _committedText = '';
+  String _partialText = '';
   String _status = '';
+
+  String get _transcript {
+    if (_partialText.isEmpty) return _committedText;
+    if (_committedText.isEmpty) return _partialText;
+    return '$_committedText $_partialText';
+  }
 
   @override
   void initState() {
@@ -2279,9 +2292,29 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
 
   @override
   void dispose() {
+    _wantContinuous = false;
+    _restartTimer?.cancel();
     _sub?.cancel();
     if (_listening) _voice.cancelListening();
     super.dispose();
+  }
+
+  void _scheduleRestart(String langCode) {
+    _restartTimer?.cancel();
+    if (!_wantContinuous || !mounted) return;
+    _restartTimer = Timer(const Duration(milliseconds: 260), () async {
+      if (!_wantContinuous || !mounted) return;
+      try {
+        await _voice.startListening(language: langCode, engine: 'online');
+      } catch (_) {
+        if (mounted && _wantContinuous) {
+          setState(() {
+            _wantContinuous = false;
+            _listening = false;
+          });
+        }
+      }
+    });
   }
 
   Future<void> _start() async {
@@ -2299,24 +2332,46 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
       return;
     }
 
+    final langCode = context.isAr ? 'ar-EG' : 'en-US';
+    _wantContinuous = true;
     _sub?.cancel();
     _sub = _voice.events.listen((ev) {
       if (!mounted) return;
       if (ev.type == 'partial' && (ev.text ?? '').trim().isNotEmpty) {
-        setState(() => _transcript = ev.text!.trim());
+        setState(() => _partialText = ev.text!.trim());
       } else if (ev.type == 'result' && (ev.text ?? '').trim().isNotEmpty) {
+        final phrase = ev.text!.trim();
         setState(() {
-          _transcript = ev.text!.trim();
-          _listening = false;
+          _committedText =
+              _committedText.isEmpty ? phrase : '$_committedText $phrase';
+          _partialText = '';
         });
-      } else if (ev.type == 'error' || ev.type == 'end') {
-        setState(() {
-          _listening = false;
-          if (_transcript.isEmpty && ev.type == 'error') {
-            _status = ev.message ??
-                context.tr('No speech detected, try again', 'لم يتم سماع صوت، حاول مجدداً');
-          }
-        });
+        if (_wantContinuous) {
+          _scheduleRestart(langCode);
+        } else {
+          setState(() => _listening = false);
+        }
+      } else if (ev.type == 'end') {
+        if (_wantContinuous) {
+          _scheduleRestart(langCode);
+        } else {
+          setState(() => _listening = false);
+        }
+      } else if (ev.type == 'error') {
+        if (_wantContinuous && ev.isRecoverableSilenceError) {
+          _scheduleRestart(langCode);
+        } else {
+          _wantContinuous = false;
+          _restartTimer?.cancel();
+          setState(() {
+            _listening = false;
+            if (_transcript.isEmpty) {
+              _status = ev.message ??
+                  context.tr('No speech detected, try again',
+                      'لم يتم سماع صوت، حاول مجدداً');
+            }
+          });
+        }
       }
     });
 
@@ -2325,7 +2380,7 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
       _status = '';
     });
     await _voice.startListening(
-      language: context.isAr ? 'ar-EG' : 'en-US',
+      language: langCode,
       engine: 'online',
     );
   }
@@ -2360,7 +2415,9 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
               const SizedBox(height: 14),
               GestureDetector(
                 onTap: () async {
-                  if (_listening) {
+                  if (_listening || _wantContinuous) {
+                    _wantContinuous = false;
+                    _restartTimer?.cancel();
                     await _voice.stopListening();
                     if (mounted) setState(() => _listening = false);
                   } else {
@@ -2416,18 +2473,46 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        _wantContinuous = false;
+                        _restartTimer?.cancel();
+                        Navigator.pop(context);
+                      },
                       child: Text(context.tr('Cancel', 'إلغاء')),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _transcript.trim().isEmpty
+                          ? null
+                          : () {
+                              _wantContinuous = false;
+                              _restartTimer?.cancel();
+                              Navigator.pop(
+                                context,
+                                (text: _transcript.trim(), edit: true),
+                              );
+                            },
+                      icon: const Icon(Icons.edit_rounded, size: 17),
+                      label: Text(context.tr('Edit', 'تعديل')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
                       onPressed: _transcript.trim().isEmpty
                           ? null
-                          : () => Navigator.pop(context, _transcript.trim()),
-                      icon: const Icon(Icons.check_rounded),
-                      label: Text(context.tr('Save Note', 'حفظ الملاحظة')),
+                          : () {
+                              _wantContinuous = false;
+                              _restartTimer?.cancel();
+                              Navigator.pop(
+                                context,
+                                (text: _transcript.trim(), edit: false),
+                              );
+                            },
+                      icon: const Icon(Icons.check_rounded, size: 17),
+                      label: Text(context.tr('Save', 'حفظ')),
                     ),
                   ),
                 ],

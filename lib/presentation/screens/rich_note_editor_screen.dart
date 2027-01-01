@@ -64,6 +64,8 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
   final NativeVoiceChannel _voice = NativeVoiceChannel();
   StreamSubscription<VoiceEvent>? _voiceSub;
   bool _isListening = false;
+  bool _wantContinuousDictation = false;
+  Timer? _restartDictationTimer;
   bool _isSpeaking = false;
   String _liveDictation = '';
   String _dictationBaseText = '';
@@ -107,6 +109,8 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
 
   @override
   void dispose() {
+    _wantContinuousDictation = false;
+    _restartDictationTimer?.cancel();
     _voiceSub?.cancel();
     if (_isListening) _voice.cancelListening();
     if (_isSpeaking) _voice.stopSpeaking();
@@ -118,8 +122,30 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
     super.dispose();
   }
 
+  void _scheduleDictationRestart(String langCode) {
+    _restartDictationTimer?.cancel();
+    if (!_wantContinuousDictation || !mounted) return;
+    _restartDictationTimer = Timer(const Duration(milliseconds: 260), () async {
+      if (!_wantContinuousDictation || !mounted) return;
+      _dictationBaseText = _bodyCtrl.text;
+      try {
+        await _voice.startListening(language: langCode, engine: 'online');
+      } catch (_) {
+        if (mounted && _wantContinuousDictation) {
+          setState(() {
+            _wantContinuousDictation = false;
+            _isListening = false;
+            _liveDictation = '';
+          });
+        }
+      }
+    });
+  }
+
   Future<void> _toggleDictation() async {
-    if (_isListening) {
+    if (_isListening || _wantContinuousDictation) {
+      _wantContinuousDictation = false;
+      _restartDictationTimer?.cancel();
       await _voice.stopListening();
       if (mounted) {
         setState(() {
@@ -141,6 +167,8 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
       return;
     }
 
+    final langCode = context.isAr ? 'ar-EG' : 'en-US';
+    _wantContinuousDictation = true;
     _dictationBaseText = _bodyCtrl.text;
     _voiceSub?.cancel();
     _voiceSub = _voice.events.listen((ev) {
@@ -149,7 +177,7 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
         final txt = ev.text!.trim();
         setState(() => _liveDictation = txt);
         if (!_isChecklistMode) {
-          final sep = _dictationBaseText.trim().isEmpty ? '' : '\n';
+          final sep = _dictationBaseText.trim().isEmpty ? '' : ' ';
           _bodyCtrl.text = '$_dictationBaseText$sep$txt';
           _bodyCtrl.selection =
               TextSelection.collapsed(offset: _bodyCtrl.text.length);
@@ -161,30 +189,49 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
           if (_isChecklistMode) {
             _checklist.add(NoteChecklistItem(id: _uuid.v4(), text: txt));
           } else {
-            final sep = _dictationBaseText.trim().isEmpty ? '' : '\n';
+            final sep = _dictationBaseText.trim().isEmpty ? '' : ' ';
             _bodyCtrl.text = '$_dictationBaseText$sep$txt';
+            _dictationBaseText = _bodyCtrl.text;
             _bodyCtrl.selection =
                 TextSelection.collapsed(offset: _bodyCtrl.text.length);
           }
           _dirty = true;
-          _isListening = false;
           _liveDictation = '';
         });
-      } else if (ev.type == 'error' || ev.type == 'end') {
-        setState(() {
-          _isListening = false;
-          _liveDictation = '';
-        });
+        if (_wantContinuousDictation) {
+          _scheduleDictationRestart(langCode);
+        } else {
+          setState(() => _isListening = false);
+        }
+      } else if (ev.type == 'end') {
+        if (_wantContinuousDictation) {
+          _scheduleDictationRestart(langCode);
+        } else {
+          setState(() {
+            _isListening = false;
+            _liveDictation = '';
+          });
+        }
+      } else if (ev.type == 'error') {
+        if (_wantContinuousDictation && ev.isRecoverableSilenceError) {
+          _scheduleDictationRestart(langCode);
+        } else {
+          _wantContinuousDictation = false;
+          _restartDictationTimer?.cancel();
+          setState(() {
+            _isListening = false;
+            _liveDictation = '';
+          });
+        }
       }
     });
 
-    final isAr = context.isAr;
     setState(() {
       _isListening = true;
       _liveDictation = '';
     });
     await _voice.startListening(
-      language: isAr ? 'ar-EG' : 'en-US',
+      language: langCode,
       engine: 'online',
     );
   }
@@ -740,17 +787,29 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
+                                        Text(
+                                          context.tr(
+                                            'Title (optional)',
+                                            'العنوان (اختياري)',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: accent,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
                                         TextField(
                                           controller: _titleCtrl,
                                           style: TextStyle(
-                                            fontSize: 23,
+                                            fontSize: 22,
                                             fontWeight: FontWeight.w900,
                                             color: textPrimary,
                                           ),
                                           decoration: InputDecoration(
                                             hintText: context.tr(
-                                              'Note title...',
-                                              'عنوان الملاحظة...',
+                                              'Note title only (optional)...',
+                                              'عنوان الملاحظة فقط (اختياري)...',
                                             ),
                                             hintStyle:
                                                 TextStyle(color: textMuted),
@@ -769,6 +828,18 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
                                           color: accent.withOpacity(0.28),
                                           height: 22,
                                         ),
+                                        Text(
+                                          context.tr(
+                                            'Note Body / Content',
+                                            'محتوى / موضوع الملاحظة',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: textMuted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
                                         TextField(
                                           controller: _bodyCtrl,
                                           maxLines: null,
