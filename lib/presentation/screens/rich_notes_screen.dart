@@ -201,31 +201,45 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        allowMultiple: true,
         allowedExtensions: ['txt', 'md', 'html', 'htm', 'json', 'sdocx'],
       );
       if (result == null || result.files.isEmpty) return;
-      final picked = result.files.first;
-      final path = picked.path;
-      if (path == null) return;
-      final file = File(path);
-      final bytes = await file.readAsBytes();
-      final text = utf8.decode(bytes, allowMalformed: true);
-      final count = await ref.read(richNotesRepositoryProvider).importFromContent(
+      final repo = ref.read(richNotesRepositoryProvider);
+      var totalImported = 0;
+      for (final picked in result.files) {
+        final path = picked.path;
+        if (path == null) continue;
+        try {
+          final bytes = await File(path).readAsBytes();
+          final text = utf8.decode(bytes, allowMalformed: true);
+          totalImported += await repo.importFromContent(
             content: text,
             source: source,
             fileName: picked.name,
           );
+        } catch (_) {
+          // Skip unreadable individual files and continue batch
+        }
+      }
       await _reload();
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              context.tr(
-                'Imported $count note(s) successfully',
-                'تم استيراد $count ملاحظة بنجاح',
-              ),
+              totalImported > 0
+                  ? context.tr(
+                      'Imported $totalImported note(s) successfully',
+                      'تم استيراد $totalImported ملاحظة بنجاح',
+                    )
+                  : context.tr(
+                      'No readable notes found in selected files',
+                      'لم يتم العثور على ملاحظات مقروءة في الملفات المحددة',
+                    ),
             ),
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: totalImported > 0
+                ? const Color(0xFF059669)
+                : const Color(0xFFD97706),
           ),
         );
       }
