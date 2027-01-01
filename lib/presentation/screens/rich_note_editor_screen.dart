@@ -66,6 +66,8 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
   bool _isListening = false;
   bool _wantContinuousDictation = false;
   Timer? _restartDictationTimer;
+  int _consecutiveDictationErrors = 0;
+  String _lastPartialText = '';
   bool _isSpeaking = false;
   String _liveDictation = '';
   String _dictationBaseText = '';
@@ -122,24 +124,51 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
     super.dispose();
   }
 
-  void _scheduleDictationRestart(String langCode) {
+  void _scheduleDictationRestart(String langCode, {int delayMs = 480}) {
     _restartDictationTimer?.cancel();
     if (!_wantContinuousDictation || !mounted) return;
-    _restartDictationTimer = Timer(const Duration(milliseconds: 260), () async {
+    _restartDictationTimer = Timer(Duration(milliseconds: delayMs), () async {
       if (!_wantContinuousDictation || !mounted) return;
       _dictationBaseText = _bodyCtrl.text;
+      _lastPartialText = '';
       try {
         await _voice.startListening(language: langCode, engine: 'online');
       } catch (_) {
-        if (mounted && _wantContinuousDictation) {
-          setState(() {
-            _wantContinuousDictation = false;
-            _isListening = false;
-            _liveDictation = '';
-          });
+        _consecutiveDictationErrors++;
+        if (_consecutiveDictationErrors <= 5 && _wantContinuousDictation) {
+          _scheduleDictationRestart(langCode, delayMs: 900);
+        } else if (mounted && _wantContinuousDictation) {
+          _stopDictationWithVoiceAlert(
+            isAr: context.isAr,
+            arMsg: 'عذراً، لا يمكن متابعة الإملاء الصوتي ولا استيعاب المزيد حالياً',
+            enMsg: 'Sorry, voice dictation cannot continue right now.',
+          );
         }
       }
     });
+  }
+
+  void _stopDictationWithVoiceAlert({
+    required bool isAr,
+    required String arMsg,
+    required String enMsg,
+  }) {
+    _wantContinuousDictation = false;
+    _restartDictationTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _isListening = false;
+        _liveDictation = '';
+      });
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(isAr ? arMsg : enMsg),
+          backgroundColor: const Color(0xFFDC2626),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+    _voice.speak(isAr ? arMsg : enMsg, language: isAr ? 'ar-EG' : 'en-US');
   }
 
   Future<void> _toggleDictation() async {
@@ -151,6 +180,7 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
         setState(() {
           _isListening = false;
           _liveDictation = '';
+          _lastPartialText = '';
         });
       }
       return;
@@ -167,14 +197,19 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
       return;
     }
 
-    final langCode = context.isAr ? 'ar-EG' : 'en-US';
+    final isAr = context.isAr;
+    final langCode = isAr ? 'ar-EG' : 'en-US';
     _wantContinuousDictation = true;
+    _consecutiveDictationErrors = 0;
+    _lastPartialText = '';
     _dictationBaseText = _bodyCtrl.text;
     _voiceSub?.cancel();
     _voiceSub = _voice.events.listen((ev) {
       if (!mounted) return;
       if (ev.type == 'partial' && (ev.text ?? '').trim().isNotEmpty) {
+        _consecutiveDictationErrors = 0;
         final txt = ev.text!.trim();
+        _lastPartialText = txt;
         setState(() => _liveDictation = txt);
         if (!_isChecklistMode) {
           final sep = _dictationBaseText.trim().isEmpty ? '' : ' ';
@@ -184,7 +219,9 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
           _dirty = true;
         }
       } else if (ev.type == 'result' && (ev.text ?? '').trim().isNotEmpty) {
+        _consecutiveDictationErrors = 0;
         final txt = ev.text!.trim();
+        _lastPartialText = '';
         setState(() {
           if (_isChecklistMode) {
             _checklist.add(NoteChecklistItem(id: _uuid.v4(), text: txt));
@@ -199,25 +236,64 @@ class _RichNoteEditorScreenState extends ConsumerState<RichNoteEditorScreen> {
           _liveDictation = '';
         });
         if (_wantContinuousDictation) {
-          _scheduleDictationRestart(langCode);
+          _scheduleDictationRestart(langCode, delayMs: 480);
         } else {
           setState(() => _isListening = false);
         }
       } else if (ev.type == 'end') {
+        // Do NOT restart immediately on onEndOfSpeech — onResults arrives right after!
         if (_wantContinuousDictation) {
-          _scheduleDictationRestart(langCode);
-        } else {
-          setState(() {
-            _isListening = false;
-            _liveDictation = '';
-          });
+          _scheduleDictationRestart(langCode, delayMs: 2800);
         }
       } else if (ev.type == 'error') {
-        if (_wantContinuousDictation && ev.isRecoverableSilenceError) {
-          _scheduleDictationRestart(langCode);
+        if (_lastPartialText.isNotEmpty) {
+          final savedPartial = _lastPartialText;
+          _lastPartialText = '';
+          if (_isChecklistMode) {
+            setState(() {
+              _checklist.add(
+                NoteChecklistItem(id: _uuid.v4(), text: savedPartial),
+              );
+              _dirty = true;
+            });
+          } else {
+            _dictationBaseText = _bodyCtrl.text;
+          }
+        }
+
+        final code = ev.code ?? 0;
+        final isRetryable = ev.isRecoverableSilenceError ||
+            code == VoiceEvent.errorRecognizerBusy ||
+            code == 5 /* ERROR_CLIENT */;
+        if (_wantContinuousDictation && isRetryable) {
+          if (code == VoiceEvent.errorRecognizerBusy || code == 5) {
+            _consecutiveDictationErrors++;
+          }
+          if (_consecutiveDictationErrors <= 6) {
+            final waitMs =
+                (code == VoiceEvent.errorRecognizerBusy || code == 5)
+                    ? 850
+                    : 520;
+            _scheduleDictationRestart(langCode, delayMs: waitMs);
+            return;
+          }
+        }
+
+        if (_wantContinuousDictation) {
+          if (ev.isNetworkError) {
+            _stopDictationWithVoiceAlert(
+              isAr: isAr,
+              arMsg: 'انقطع الاتصال بالإنترنت، توقف الإملاء الصوتي ولا يمكن استيعاب المزيد الآن',
+              enMsg: 'Internet connection lost. Voice dictation stopped.',
+            );
+          } else {
+            _stopDictationWithVoiceAlert(
+              isAr: isAr,
+              arMsg: 'عذراً، لا يمكن متابعة الإملاء الصوتي أو استيعاب المزيد حالياً',
+              enMsg: 'Sorry, voice dictation cannot handle more right now.',
+            );
+          }
         } else {
-          _wantContinuousDictation = false;
-          _restartDictationTimer?.cancel();
           setState(() {
             _isListening = false;
             _liveDictation = '';

@@ -717,22 +717,32 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: EdgeInsets.fromLTRB(
+              0,
+              12,
+              0,
+              MediaQuery.of(ctx).viewPadding.bottom + 24,
+            ),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+            ),
             decoration: BoxDecoration(
               color: (isDark ? const Color(0xFF0F172A) : Colors.white)
-                  .withOpacity(isDark ? 0.88 : 0.94),
+                  .withOpacity(isDark ? 0.90 : 0.95),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 ListTile(
                   leading: const Icon(
                     Icons.checklist_rtl_rounded,
@@ -877,6 +887,7 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                   ),
                 ],
               ],
+            ),
             ),
           ),
         ),
@@ -2272,6 +2283,7 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
   final NativeVoiceChannel _voice = NativeVoiceChannel();
   StreamSubscription<VoiceEvent>? _sub;
   Timer? _restartTimer;
+  int _consecutiveErrors = 0;
   bool _listening = false;
   bool _wantContinuous = false;
   String _committedText = '';
@@ -2299,19 +2311,39 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
     super.dispose();
   }
 
-  void _scheduleRestart(String langCode) {
+  void _stopWithVoiceAlert({
+    required bool isAr,
+    required String arMsg,
+    required String enMsg,
+  }) {
+    _wantContinuous = false;
+    _restartTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _listening = false;
+        _status = isAr ? arMsg : enMsg;
+      });
+    }
+    _voice.speak(isAr ? arMsg : enMsg, language: isAr ? 'ar-EG' : 'en-US');
+  }
+
+  void _scheduleRestart(String langCode, {int delayMs = 480}) {
     _restartTimer?.cancel();
     if (!_wantContinuous || !mounted) return;
-    _restartTimer = Timer(const Duration(milliseconds: 260), () async {
+    _restartTimer = Timer(Duration(milliseconds: delayMs), () async {
       if (!_wantContinuous || !mounted) return;
       try {
         await _voice.startListening(language: langCode, engine: 'online');
       } catch (_) {
-        if (mounted && _wantContinuous) {
-          setState(() {
-            _wantContinuous = false;
-            _listening = false;
-          });
+        _consecutiveErrors++;
+        if (_consecutiveErrors <= 5 && _wantContinuous) {
+          _scheduleRestart(langCode, delayMs: 900);
+        } else if (mounted && _wantContinuous) {
+          _stopWithVoiceAlert(
+            isAr: context.isAr,
+            arMsg: 'عذراً، لا يمكن متابعة الإملاء الصوتي أو استيعاب المزيد حالياً',
+            enMsg: 'Sorry, voice dictation cannot handle more right now.',
+          );
         }
       }
     });
@@ -2332,14 +2364,18 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
       return;
     }
 
-    final langCode = context.isAr ? 'ar-EG' : 'en-US';
+    final isAr = context.isAr;
+    final langCode = isAr ? 'ar-EG' : 'en-US';
     _wantContinuous = true;
+    _consecutiveErrors = 0;
     _sub?.cancel();
     _sub = _voice.events.listen((ev) {
       if (!mounted) return;
       if (ev.type == 'partial' && (ev.text ?? '').trim().isNotEmpty) {
+        _consecutiveErrors = 0;
         setState(() => _partialText = ev.text!.trim());
       } else if (ev.type == 'result' && (ev.text ?? '').trim().isNotEmpty) {
+        _consecutiveErrors = 0;
         final phrase = ev.text!.trim();
         setState(() {
           _committedText =
@@ -2347,30 +2383,55 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
           _partialText = '';
         });
         if (_wantContinuous) {
-          _scheduleRestart(langCode);
+          _scheduleRestart(langCode, delayMs: 480);
         } else {
           setState(() => _listening = false);
         }
       } else if (ev.type == 'end') {
+        // Wait for onResults before restarting; fallback only if nothing arrives.
         if (_wantContinuous) {
-          _scheduleRestart(langCode);
-        } else {
-          setState(() => _listening = false);
+          _scheduleRestart(langCode, delayMs: 2800);
         }
       } else if (ev.type == 'error') {
-        if (_wantContinuous && ev.isRecoverableSilenceError) {
-          _scheduleRestart(langCode);
+        if (_partialText.isNotEmpty) {
+          _committedText = _committedText.isEmpty
+              ? _partialText
+              : '$_committedText $_partialText';
+          _partialText = '';
+        }
+        final code = ev.code ?? 0;
+        final isRetryable = ev.isRecoverableSilenceError ||
+            code == VoiceEvent.errorRecognizerBusy ||
+            code == 5 /* ERROR_CLIENT */;
+        if (_wantContinuous && isRetryable) {
+          if (code == VoiceEvent.errorRecognizerBusy || code == 5) {
+            _consecutiveErrors++;
+          }
+          if (_consecutiveErrors <= 6) {
+            final waitMs =
+                (code == VoiceEvent.errorRecognizerBusy || code == 5)
+                    ? 850
+                    : 520;
+            _scheduleRestart(langCode, delayMs: waitMs);
+            return;
+          }
+        }
+        if (_wantContinuous) {
+          if (ev.isNetworkError) {
+            _stopWithVoiceAlert(
+              isAr: isAr,
+              arMsg: 'انقطع الاتصال بالإنترنت، توقف الإملاء الصوتي ولا يمكن استيعاب المزيد الآن',
+              enMsg: 'Internet connection lost. Voice dictation stopped.',
+            );
+          } else {
+            _stopWithVoiceAlert(
+              isAr: isAr,
+              arMsg: 'عذراً، لا يمكن متابعة الإملاء الصوتي أو استيعاب المزيد حالياً',
+              enMsg: 'Sorry, voice dictation cannot handle more right now.',
+            );
+          }
         } else {
-          _wantContinuous = false;
-          _restartTimer?.cancel();
-          setState(() {
-            _listening = false;
-            if (_transcript.isEmpty) {
-              _status = ev.message ??
-                  context.tr('No speech detected, try again',
-                      'لم يتم سماع صوت، حاول مجدداً');
-            }
-          });
+          setState(() => _listening = false);
         }
       }
     });
@@ -2393,7 +2454,12 @@ class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+          padding: EdgeInsets.fromLTRB(
+            22,
+            20,
+            22,
+            MediaQuery.of(context).viewPadding.bottom + 24,
+          ),
           decoration: BoxDecoration(
             color: (isDark ? const Color(0xFF0B1220) : Colors.white)
                 .withOpacity(isDark ? 0.88 : 0.94),
