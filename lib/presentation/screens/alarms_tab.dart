@@ -15,6 +15,7 @@ import 'alarm_editor_screen.dart';
 import 'alarm_history_screen.dart';
 import 'calendar_alarms_screen.dart';
 import 'rich_notes_screen.dart';
+import 'sticky_notes_screen.dart';
 import 'help_screen.dart';
 
 class AlarmsTab extends ConsumerStatefulWidget {
@@ -654,8 +655,8 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         );
                       },
                       child: Ink(
-                        height: 60,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        height: 58,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
@@ -682,45 +683,51 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         child: Row(
                           children: [
                             Container(
-                              width: 36,
-                              height: 36,
+                              width: 30,
+                              height: 30,
                               decoration: BoxDecoration(
                                 color: Colors.white.withOpacity(0.22),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
                                 Icons.auto_stories_rounded,
                                 color: Colors.white,
-                                size: 20,
+                                size: 17,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 7),
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'U3m Notes',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w900,
+                                  const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      'U3m Notes',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    context.tr(
-                                      'Rich Notes & Lists',
-                                      'ملاحظات وقوائم',
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.90),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      context.tr(
+                                        'Notes & Lists',
+                                        'ملاحظات وقوائم',
+                                      ),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: Colors.white.withOpacity(0.92),
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -732,7 +739,7 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Material(
                     color: Colors.transparent,
@@ -740,11 +747,15 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                     child: InkWell(
                       borderRadius: BorderRadius.circular(18),
                       onTap: () {
-                        NativeStickyNoteChannel.openCapture();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const StickyNotesScreen(),
+                          ),
+                        );
                       },
                       child: Ink(
-                        height: 60,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        height: 58,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
@@ -771,46 +782,52 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         child: Row(
                           children: [
                             Container(
-                              width: 36,
-                              height: 36,
+                              width: 30,
+                              height: 30,
                               decoration: BoxDecoration(
                                 color: Colors.white.withOpacity(0.45),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
                                 Icons.sticky_note_2_rounded,
                                 color: Color(0xFF3B2800),
-                                size: 20,
+                                size: 17,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 7),
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Sticky Notes',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Color(0xFF1F1600),
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w900,
+                                  const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      'Sticky Notes',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: Color(0xFF1F1600),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    context.tr(
-                                      'Quick Floating Note',
-                                      'فكرة سريعة عائمة',
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: const Color(0xFF1F1600)
-                                          .withOpacity(0.85),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      context.tr(
+                                        'Notes & Settings',
+                                        'الملاحظات والإعدادات',
+                                      ),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: const Color(0xFF1F1600)
+                                            .withOpacity(0.85),
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ],

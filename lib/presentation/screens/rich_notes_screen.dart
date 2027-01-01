@@ -1123,123 +1123,228 @@ class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
                                       ),
                                     ],
                                   )
-                                : Row(
+                                : Column(
                                     children: [
-                                      IconButton(
-                                        icon: Icon(
-                                          Icons.arrow_back_ios_new_rounded,
-                                          color: textPrimary,
-                                          size: 20,
-                                        ),
-                                        onPressed: () => Navigator.pop(context),
+                                      // Row 1: Back + Full-width Title + Settings
+                                      Row(
+                                        children: [
+                                          IconButton(
+                                            visualDensity: VisualDensity.compact,
+                                            icon: Icon(
+                                              Icons.arrow_back_ios_new_rounded,
+                                              color: textPrimary,
+                                              size: 20,
+                                            ),
+                                            onPressed: () =>
+                                                Navigator.pop(context),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  widget.pickMode
+                                                      ? context.tr(
+                                                          'Select Note for Alarm',
+                                                          'اختر ملاحظة للمنبّه',
+                                                        )
+                                                      : context.tr(
+                                                          'U3m Notes',
+                                                          'ملاحظات U3m',
+                                                        ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: textPrimary,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '$totalActive ${context.tr('notes', 'ملاحظة')}  •  Samsung & Xiaomi Bridge',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: textMuted,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          IconButton(
+                                            visualDensity: VisualDensity.compact,
+                                            tooltip: context.tr(
+                                              'Notes Settings',
+                                              'إعدادات الملاحظات',
+                                            ),
+                                            icon: Icon(
+                                              Icons.settings_outlined,
+                                              color: textPrimary,
+                                            ),
+                                            onPressed: _openSettings,
+                                          ),
+                                        ],
                                       ),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                      // Row 2: Compact evenly-spaced action controls
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceEvenly,
                                           children: [
-                                            Text(
-                                              widget.pickMode
-                                                  ? context.tr(
-                                                      'Select Note for Alarm',
-                                                      'اختر ملاحظة لربطها بالمنبّه',
-                                                    )
-                                                  : context.tr(
-                                                      'U3m Notes',
-                                                      'ملاحظات U3m',
-                                                    ),
-                                              style: TextStyle(
-                                                fontSize: 19,
-                                                fontWeight: FontWeight.w900,
-                                                color: textPrimary,
+                                            if (!widget.pickMode &&
+                                                notes.isNotEmpty)
+                                              TextButton.icon(
+                                                style: TextButton.styleFrom(
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  padding: const EdgeInsets
+                                                      .symmetric(horizontal: 8),
+                                                ),
+                                                onPressed: _enterSelectionMode,
+                                                icon: Icon(
+                                                  Icons.checklist_rtl_rounded,
+                                                  size: 18,
+                                                  color: textPrimary,
+                                                ),
+                                                label: Text(
+                                                  context.tr('Select', 'تحديد'),
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            TextButton.icon(
+                                              style: TextButton.styleFrom(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8),
+                                              ),
+                                              onPressed: _showSyncCenter,
+                                              icon: Icon(
+                                                Icons.sync_rounded,
+                                                size: 18,
+                                                color: _notesPrefs.accentColor,
+                                              ),
+                                              label: Text(
+                                                context.tr('Sync', 'مزامنة'),
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      _notesPrefs.accentColor,
+                                                ),
                                               ),
                                             ),
-                                            Text(
-                                              '$totalActive ${context.tr('notes', 'ملاحظة')}  •  Samsung & Xiaomi Bridge',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: textMuted,
+                                            TextButton.icon(
+                                              style: TextButton.styleFrom(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8),
+                                              ),
+                                              onPressed: () => setState(
+                                                  () => _gridView = !_gridView),
+                                              icon: Icon(
+                                                _gridView
+                                                    ? Icons.view_agenda_outlined
+                                                    : Icons.grid_view_rounded,
+                                                size: 18,
+                                                color: textPrimary,
+                                              ),
+                                              label: Text(
+                                                _gridView
+                                                    ? context.tr(
+                                                        'List', 'قائمة')
+                                                    : context.tr(
+                                                        'Grid', 'شبكة'),
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                            PopupMenuButton<String>(
+                                              onSelected: (v) =>
+                                                  setState(() => _sortMode = v),
+                                              itemBuilder: (_) => [
+                                                PopupMenuItem(
+                                                  value: 'updated_desc',
+                                                  child: Text(
+                                                    context.tr(
+                                                      'Newest first',
+                                                      'الأحدث أولاً',
+                                                    ),
+                                                  ),
+                                                ),
+                                                PopupMenuItem(
+                                                  value: 'updated_asc',
+                                                  child: Text(
+                                                    context.tr(
+                                                      'Oldest first',
+                                                      'الأقدم أولاً',
+                                                    ),
+                                                  ),
+                                                ),
+                                                PopupMenuItem(
+                                                  value: 'title',
+                                                  child: Text(
+                                                    context.tr(
+                                                      'Title A–Z',
+                                                      'حسب العنوان',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 6,
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.sort_rounded,
+                                                      size: 18,
+                                                      color: textPrimary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      context.tr(
+                                                          'Sort', 'ترتيب'),
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: textPrimary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      if (!widget.pickMode && notes.isNotEmpty)
-                                        IconButton(
-                                          tooltip: context.tr(
-                                            'Select notes',
-                                            'تحديد ملاحظات',
-                                          ),
-                                          icon: Icon(
-                                            Icons.checklist_rtl_rounded,
-                                            color: textPrimary,
-                                          ),
-                                          onPressed: _enterSelectionMode,
-                                        ),
-                                      IconButton(
-                                        tooltip: context.tr(
-                                          'Sync / Import / Export',
-                                          'المزامنة والاستيراد والتصدير',
-                                        ),
-                                        icon: Icon(
-                                          Icons.sync_rounded,
-                                          color: _notesPrefs.accentColor,
-                                        ),
-                                        onPressed: _showSyncCenter,
-                                      ),
-                                      IconButton(
-                                        tooltip: context.tr(
-                                          'Notes Settings',
-                                          'إعدادات الملاحظات',
-                                        ),
-                                        icon: Icon(
-                                          Icons.settings_outlined,
-                                          color: textPrimary,
-                                        ),
-                                        onPressed: _openSettings,
-                                      ),
-                                IconButton(
-                                  tooltip: context.tr(
-                                    'Toggle Grid / List',
-                                    'تبديل الشبكة / القائمة',
+                                    ],
                                   ),
-                                  icon: Icon(
-                                    _gridView
-                                        ? Icons.view_agenda_outlined
-                                        : Icons.grid_view_rounded,
-                                    color: textPrimary,
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _gridView = !_gridView),
-                                ),
-                                PopupMenuButton<String>(
-                                  icon: Icon(Icons.sort_rounded,
-                                      color: textPrimary),
-                                  onSelected: (v) =>
-                                      setState(() => _sortMode = v),
-                                  itemBuilder: (_) => [
-                                    PopupMenuItem(
-                                      value: 'updated_desc',
-                                      child: Text(
-                                        context.tr('Newest first', 'الأحدث أولاً'),
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'updated_asc',
-                                      child: Text(
-                                        context.tr('Oldest first', 'الأقدم أولاً'),
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'title',
-                                      child: Text(
-                                        context.tr('Title A–Z', 'حسب العنوان'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
                             const SizedBox(height: 6),
                             // Glass search bar
                             Padding(
