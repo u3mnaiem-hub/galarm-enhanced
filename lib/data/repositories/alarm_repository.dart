@@ -413,15 +413,28 @@ class AlarmRepository {
         )
         .toList();
 
+    final prefs = await SharedPreferences.getInstance();
+    List<dynamic> richNotes = const [];
+    final rawNotes = prefs.getString('u3m_rich_notes_v1');
+    if (rawNotes != null && rawNotes.isNotEmpty) {
+      try {
+        final decodedNotes = jsonDecode(rawNotes);
+        if (decodedNotes is List) richNotes = decodedNotes;
+      } catch (_) {}
+    }
+    final noteFolders = prefs.getStringList('u3m_note_folders_v1') ?? const [];
+
     final payload = <String, dynamic>{
       'app': 'U3m Alarm',
-      'version': 2,
+      'version': 3,
       'exportedAtUtc': DateTime.now().toUtc().toIso8601String(),
       'defaultRingtoneUri': defaultRingtoneUri,
       'defaultRingtoneName': defaultRingtoneName,
       'alarms': alarms,
       'buddies': buddies,
       'groups': groups,
+      'u3mNotes': richNotes,
+      'u3mNoteFolders': noteFolders,
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -440,6 +453,8 @@ class AlarmRepository {
     List<dynamic> alarmsList;
     List<dynamic> buddiesList = const [];
     List<dynamic> groupsList = const [];
+    List<dynamic> u3mNotesList = const [];
+    List<dynamic> u3mNoteFoldersList = const [];
     String? backupDefaultUri;
     String? backupDefaultName;
 
@@ -450,6 +465,12 @@ class AlarmRepository {
       }
       if (decoded['groups'] is List) {
         groupsList = decoded['groups'] as List<dynamic>;
+      }
+      if (decoded['u3mNotes'] is List) {
+        u3mNotesList = decoded['u3mNotes'] as List<dynamic>;
+      }
+      if (decoded['u3mNoteFolders'] is List) {
+        u3mNoteFoldersList = decoded['u3mNoteFolders'] as List<dynamic>;
       }
       backupDefaultUri = decoded['defaultRingtoneUri'] as String?;
       backupDefaultName = decoded['defaultRingtoneName'] as String?;
@@ -503,6 +524,54 @@ class AlarmRepository {
     for (final item in groupsList) {
       if (item is Map<String, dynamic>) {
         await saveGroup(SavedGroup.fromJson(item));
+      }
+    }
+
+    // Restore & merge U3m Notes and custom folders (never overwrite newer local notes)
+    if (u3mNotesList.isNotEmpty || u3mNoteFoldersList.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      if (u3mNoteFoldersList.isNotEmpty) {
+        final mergedFolders = <String>{
+          ...(prefs.getStringList('u3m_note_folders_v1') ?? const []),
+          ...u3mNoteFoldersList
+              .map((e) => e.toString().trim())
+              .where((s) => s.isNotEmpty),
+        };
+        await prefs.setStringList('u3m_note_folders_v1', mergedFolders.toList());
+      }
+      if (u3mNotesList.isNotEmpty) {
+        final mergedById = <String, Map<String, dynamic>>{};
+        final existingRaw = prefs.getString('u3m_rich_notes_v1');
+        if (existingRaw != null && existingRaw.isNotEmpty) {
+          try {
+            final existingList = jsonDecode(existingRaw) as List<dynamic>;
+            for (final n in existingList.whereType<Map<String, dynamic>>()) {
+              final id = n['id']?.toString() ?? '';
+              if (id.isNotEmpty) mergedById[id] = n;
+            }
+          } catch (_) {}
+        }
+        for (final item in u3mNotesList.whereType<Map<String, dynamic>>()) {
+          final id = item['id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          final existing = mergedById[id];
+          if (existing == null) {
+            mergedById[id] = item;
+          } else {
+            final remoteDt =
+                DateTime.tryParse(item['updatedAtUtc']?.toString() ?? '');
+            final localDt =
+                DateTime.tryParse(existing['updatedAtUtc']?.toString() ?? '');
+            if (remoteDt != null &&
+                (localDt == null || remoteDt.isAfter(localDt))) {
+              mergedById[id] = item;
+            }
+          }
+        }
+        await prefs.setString(
+          'u3m_rich_notes_v1',
+          jsonEncode(mergedById.values.toList()),
+        );
       }
     }
 

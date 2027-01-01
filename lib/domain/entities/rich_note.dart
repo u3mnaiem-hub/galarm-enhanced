@@ -394,7 +394,10 @@ class RichNote {
     String folder = 'General',
   }) {
     final now = DateTime.now().toUtc();
-    var cleaned = rawText.replaceAll('\r\n', '\n').trim();
+    var cleaned = rawText
+        .replaceFirst('\uFEFF', '')
+        .replaceAll('\r\n', '\n')
+        .trim();
     // Strip basic HTML tags if user imported .html / .htm content
     if (cleaned.contains('<body') || cleaned.contains('<p>') || cleaned.contains('<br')) {
       cleaned = cleaned
@@ -413,7 +416,13 @@ class RichNote {
     }
 
     final lines = cleaned.split('\n');
-    String title = fallbackTitle.trim();
+    final rawFallback = fallbackTitle.trim();
+    final isGenericFallback = rawFallback.isEmpty ||
+        RegExp(
+          r'^(note|untitled|memo|document|txt|file|img|screenshot|samsung|xiaomi|ملاحظة)?[\s_\-0-9()]*$',
+          caseSensitive: false,
+        ).hasMatch(rawFallback);
+    String title = isGenericFallback ? '' : rawFallback;
     final bodyLines = <String>[];
     final checklist = <NoteChecklistItem>[];
     final tags = <String>{};
@@ -422,14 +431,25 @@ class RichNote {
     final tagRe = RegExp(r'(?:^|\s)#([\p{L}\p{N}_-]+)', unicode: true);
 
     var idx = 0;
+    var skippedDuplicateTitleLine = false;
     for (final rawLine in lines) {
       final line = rawLine.trim();
       if (line.isEmpty) {
         if (bodyLines.isNotEmpty) bodyLines.add('');
         continue;
       }
+      final cleanLineHeading = line.replaceFirst(RegExp(r'^#{1,6}\s*'), '').trim();
       if (title.isEmpty && !checkRe.hasMatch(line)) {
-        title = line.replaceFirst(RegExp(r'^#{1,6}\s*'), '').trim();
+        title = cleanLineHeading.length > 80
+            ? '${cleanLineHeading.substring(0, 80)}…'
+            : cleanLineHeading;
+        // Keep long first lines inside body too so nothing is lost
+        if (cleanLineHeading.length <= 80) continue;
+      } else if (!skippedDuplicateTitleLine &&
+          bodyLines.isEmpty &&
+          checklist.isEmpty &&
+          cleanLineHeading.toLowerCase() == title.toLowerCase()) {
+        skippedDuplicateTitleLine = true;
         continue;
       }
       final cm = checkRe.firstMatch(line);
@@ -451,6 +471,10 @@ class RichNote {
         if (tag.isNotEmpty) tags.add(tag);
       }
       bodyLines.add(rawLine);
+    }
+
+    if (title.isEmpty && rawFallback.isNotEmpty) {
+      title = rawFallback;
     }
 
     return RichNote(
