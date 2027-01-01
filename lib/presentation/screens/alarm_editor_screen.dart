@@ -12,7 +12,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/alarm.dart';
 import '../../domain/entities/buddy_group.dart';
+import '../../domain/entities/rich_note.dart';
 import '../../domain/entities/saved_place.dart';
+import '../../data/repositories/rich_notes_repository.dart';
 import '../../domain/services/hijri_helper.dart';
 import '../../domain/services/prayer_times_calculator.dart';
 import '../providers/app_providers.dart';
@@ -20,12 +22,23 @@ import '../theme/app_theme.dart';
 import 'buddies_screen.dart';
 import 'groups_screen.dart';
 import 'custom_repeat_screen.dart';
+import 'rich_notes_screen.dart';
 import 'saved_places_screen.dart';
 
 class AlarmEditorScreen extends ConsumerStatefulWidget {
   final Alarm? existing;
   final AlarmType? initialType;
-  const AlarmEditorScreen({super.key, this.existing, this.initialType});
+  final String? initialLinkedNoteId;
+  final String? initialLinkedNoteTitle;
+  final String? initialNotesText;
+  const AlarmEditorScreen({
+    super.key,
+    this.existing,
+    this.initialType,
+    this.initialLinkedNoteId,
+    this.initialLinkedNoteTitle,
+    this.initialNotesText,
+  });
 
   @override
   ConsumerState<AlarmEditorScreen> createState() => _AlarmEditorScreenState();
@@ -66,6 +79,11 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
   double? _selectedLng;
   int _selectedRadiusMeters = 150;
   late int _locationDelayMinutes;
+  late String _locationTimeMode;
+  late int _locationStartMinutes;
+  late int _locationEndMinutes;
+  String _linkedNoteId = '';
+  String _linkedNoteTitle = '';
   final TextEditingController _checklistInputCtrl = TextEditingController();
   bool _isRecordingMemo = false;
 
@@ -126,6 +144,23 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     _selectedLng = e?.snoozeConfig.locationLng;
     _selectedRadiusMeters = e?.snoozeConfig.locationRadiusMeters ?? 150;
     _locationDelayMinutes = e?.snoozeConfig.locationDelayMinutes ?? 25;
+    _locationTimeMode = e?.snoozeConfig.locationTimeMode ?? 'any';
+    _locationStartMinutes = e?.snoozeConfig.locationStartMinutes ?? 480;
+    _locationEndMinutes = e?.snoozeConfig.locationEndMinutes ?? 1080;
+    _linkedNoteId =
+        e?.snoozeConfig.linkedNoteId ?? widget.initialLinkedNoteId ?? '';
+    _linkedNoteTitle =
+        e?.snoozeConfig.linkedNoteTitle ?? widget.initialLinkedNoteTitle ?? '';
+    if (e == null &&
+        widget.initialLinkedNoteTitle != null &&
+        _titleCtrl.text.trim().isEmpty) {
+      _titleCtrl.text = widget.initialLinkedNoteTitle!;
+    }
+    if (e == null &&
+        widget.initialNotesText != null &&
+        _notesCtrl.text.trim().isEmpty) {
+      _notesCtrl.text = widget.initialNotesText!;
+    }
     _loadSavedPlaces();
 
     final mainDefaultUri = ref.read(defaultRingtoneUriProvider);
@@ -564,6 +599,11 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
         locationRadiusMeters: _selectedRadiusMeters,
         locationDelayMinutes: _locationDelayMinutes,
         locationTimeoutMinutes: 60,
+        locationTimeMode: _locationTimeMode,
+        locationStartMinutes: _locationStartMinutes,
+        locationEndMinutes: _locationEndMinutes,
+        linkedNoteId: _linkedNoteId,
+        linkedNoteTitle: _linkedNoteTitle,
       ),
       ringtoneUri: _ringtoneUri,
       volume: _volume,
@@ -579,6 +619,11 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
     );
 
     await ref.read(alarmRepositoryProvider).saveAlarm(alarm);
+    if (_linkedNoteId.isNotEmpty) {
+      await ref
+          .read(richNotesRepositoryProvider)
+          .linkAlarmToNote(_linkedNoteId, alarm.id);
+    }
     if (mounted) {
       if (alarm.type != AlarmType.personal) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -1261,6 +1306,106 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                 ),
               ],
               const SizedBox(height: 16),
+              // Linked Note from U3m Notes (optional)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_stories_rounded,
+                        color: Color(0xFF0EA5E9),
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.tr(
+                                'Linked Note (U3m Notes)',
+                                'ملاحظة مرتبطة (ملاحظات U3m)',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              _linkedNoteTitle.isNotEmpty
+                                  ? _linkedNoteTitle
+                                  : context.tr(
+                                      'Optional — attach a note to this alarm',
+                                      'اختياري — اربط ملاحظة بهذا المنبّه',
+                                    ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _linkedNoteTitle.isNotEmpty
+                                    ? const Color(0xFF0EA5E9)
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_linkedNoteId.isNotEmpty)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: context.tr('Unlink note', 'إلغاء الربط'),
+                          icon: const Icon(
+                            Icons.link_off_rounded,
+                            size: 19,
+                            color: Color(0xFFEF4444),
+                          ),
+                          onPressed: () => setState(() {
+                            _linkedNoteId = '';
+                            _linkedNoteTitle = '';
+                          }),
+                        ),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await Navigator.of(context).push<RichNote>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const RichNotesScreen(pickMode: true),
+                            ),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() {
+                              _linkedNoteId = picked.id;
+                              _linkedNoteTitle = picked.displayTitle;
+                              if (_titleCtrl.text.trim().isEmpty) {
+                                _titleCtrl.text = picked.displayTitle;
+                              }
+                              if (_notesCtrl.text.trim().isEmpty) {
+                                _notesCtrl.text = picked.toPlainText();
+                              }
+                              if (_checklistItems.isEmpty &&
+                                  picked.checklistItems.isNotEmpty) {
+                                _checklistItems = picked.checklistItems
+                                    .where((e) => !e.done)
+                                    .map((e) => e.text)
+                                    .toList();
+                              }
+                            });
+                          }
+                        },
+                        child: Text(
+                          _linkedNoteId.isNotEmpty
+                              ? context.tr('Change', 'تغيير')
+                              : context.tr('Link', 'ربط'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
               // Trigger Conditions: Date / Time / Location (any 1, 2, or all 3)
               Card(
                 child: Padding(
@@ -1281,30 +1426,123 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                         runSpacing: 6,
                         children: [
                           FilterChip(
-                            avatar: const Icon(Icons.calendar_today_rounded, size: 16),
-                            label: Text(context.tr('Date', 'التاريخ')),
+                            avatar: Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                              color: _useDate
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            label: Text(
+                              context.tr('Date', 'التاريخ'),
+                              style: TextStyle(
+                                fontWeight:
+                                    _useDate ? FontWeight.w800 : FontWeight.w600,
+                                color: _useDate
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                             selected: _useDate,
+                            checkmarkColor: Colors.white,
+                            selectedColor: const Color(0xFF2563EB),
+                            backgroundColor:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF2B3038)
+                                    : const Color(0xFFE5E7EB),
+                            side: BorderSide(
+                              color: _useDate
+                                  ? const Color(0xFF1D4ED8)
+                                  : const Color(0xFF9CA3AF),
+                              width: _useDate ? 1.6 : 1.0,
+                            ),
                             onSelected: (v) {
                               if (!v && !_useTime && !_useLocation) return;
                               setState(() => _useDate = v);
                             },
                           ),
                           FilterChip(
-                            avatar: const Icon(Icons.schedule_rounded, size: 16),
-                            label: Text(context.tr('Time', 'الساعة')),
+                            avatar: Icon(
+                              Icons.schedule_rounded,
+                              size: 16,
+                              color: _useTime
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            label: Text(
+                              context.tr('Time', 'الساعة'),
+                              style: TextStyle(
+                                fontWeight:
+                                    _useTime ? FontWeight.w800 : FontWeight.w600,
+                                color: _useTime
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                             selected: _useTime,
+                            checkmarkColor: Colors.white,
+                            selectedColor: const Color(0xFF7C3AED),
+                            backgroundColor:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF2B3038)
+                                    : const Color(0xFFE5E7EB),
+                            side: BorderSide(
+                              color: _useTime
+                                  ? const Color(0xFF6D28D9)
+                                  : const Color(0xFF9CA3AF),
+                              width: _useTime ? 1.6 : 1.0,
+                            ),
                             onSelected: (v) {
                               if (!v && !_useDate && !_useLocation) return;
-                              setState(() => _useTime = v);
+                              setState(() {
+                                _useTime = v;
+                                if (v) _locationTimeMode = 'any';
+                              });
                             },
                           ),
                           FilterChip(
-                            avatar: const Icon(Icons.location_on_rounded, size: 16),
-                            label: Text(context.tr('Location', 'المكان')),
+                            avatar: Icon(
+                              Icons.location_on_rounded,
+                              size: 16,
+                              color: _useLocation
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            label: Text(
+                              context.tr('Location', 'المكان'),
+                              style: TextStyle(
+                                fontWeight:
+                                    _useLocation ? FontWeight.w800 : FontWeight.w600,
+                                color: _useLocation
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                             selected: _useLocation,
+                            checkmarkColor: Colors.white,
+                            selectedColor: const Color(0xFF059669),
+                            backgroundColor:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF2B3038)
+                                    : const Color(0xFFE5E7EB),
+                            side: BorderSide(
+                              color: _useLocation
+                                  ? const Color(0xFF047857)
+                                  : const Color(0xFF9CA3AF),
+                              width: _useLocation ? 1.6 : 1.0,
+                            ),
                             onSelected: (v) {
                               if (!v && !_useDate && !_useTime) return;
-                              setState(() => _useLocation = v);
+                              setState(() {
+                                _useLocation = v;
+                                if (v) {
+                                  // Disable standalone Time picker when Location is selected
+                                  // so it never conflicts with location time window.
+                                  _useTime = false;
+                                } else {
+                                  _locationTimeMode = 'any';
+                                }
+                              });
                               if (v) {
                                 ref
                                     .read(nativeAlarmChannelProvider)
@@ -1428,6 +1666,143 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                               )
                               .toList(),
                         ),
+                        const SizedBox(height: 10),
+                        Text(
+                          context.tr(
+                            'Allowed arrival time window',
+                            'نطاق الوقت المسموح لتفعيل المنبّه عند الوصول',
+                          ),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            ('any', context.tr('Any time', 'أي وقت')),
+                            ('between', context.tr('Between', 'من .. إلى ..')),
+                            ('after', context.tr('After (>)', 'أكبر من')),
+                            ('before', context.tr('Before (<)', 'أصغر من')),
+                          ].map((entry) {
+                            final mode = entry.$1;
+                            final label = entry.$2;
+                            final isSelected = _locationTimeMode == mode;
+                            return ChoiceChip(
+                              label: Text(
+                                label,
+                                style: TextStyle(
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                ),
+                              ),
+                              selected: isSelected,
+                              selectedColor: const Color(0xFF059669),
+                              backgroundColor: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? const Color(0xFF2B3038)
+                                  : const Color(0xFFE5E7EB),
+                              onSelected: (_) => setState(() {
+                                _locationTimeMode = mode;
+                                if (mode != 'any') {
+                                  // Keep standalone clock picker disabled so there's no conflict
+                                  _useTime = false;
+                                }
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                        if (_locationTimeMode == 'between' ||
+                            _locationTimeMode == 'after' ||
+                            _locationTimeMode == 'before') ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (_locationTimeMode == 'between' ||
+                                  _locationTimeMode == 'after')
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final init = TimeOfDay(
+                                        hour: (_locationStartMinutes ~/ 60) % 24,
+                                        minute: _locationStartMinutes % 60,
+                                      );
+                                      final picked = await showTimePicker(
+                                        context: context,
+                                        initialTime: init,
+                                      );
+                                      if (picked != null && mounted) {
+                                        setState(() {
+                                          _locationStartMinutes =
+                                              picked.hour * 60 + picked.minute;
+                                        });
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      '${_locationTimeMode == 'between' ? context.tr('From', 'من') : context.tr('After', 'أكبر من')}: '
+                                      '${TimeOfDay(hour: (_locationStartMinutes ~/ 60) % 24, minute: _locationStartMinutes % 60).format(context)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (_locationTimeMode == 'between')
+                                const SizedBox(width: 8),
+                              if (_locationTimeMode == 'between' ||
+                                  _locationTimeMode == 'before')
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final init = TimeOfDay(
+                                        hour: (_locationEndMinutes ~/ 60) % 24,
+                                        minute: _locationEndMinutes % 60,
+                                      );
+                                      final picked = await showTimePicker(
+                                        context: context,
+                                        initialTime: init,
+                                      );
+                                      if (picked != null && mounted) {
+                                        setState(() {
+                                          _locationEndMinutes =
+                                              picked.hour * 60 + picked.minute;
+                                        });
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      '${_locationTimeMode == 'between' ? context.tr('To', 'إلى') : context.tr('Before', 'أصغر من')}: '
+                                      '${TimeOfDay(hour: (_locationEndMinutes ~/ 60) % 24, minute: _locationEndMinutes % 60).format(context)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                         if (_useTime) ...[
                           const SizedBox(height: 6),
                           Text(
@@ -1513,105 +1888,145 @@ class _AlarmEditorScreenState extends ConsumerState<AlarmEditorScreen> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      // Doubled Circular Clock-Face Time Picker
-                      Material(
-                        color: cs.primaryContainer.withOpacity(0.45),
-                        shape: const CircleBorder(),
-                        elevation: 4,
-                        shadowColor: cs.primary.withOpacity(0.35),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _selectedTime,
-                            );
-                            if (picked != null) {
-                              setState(() => _selectedTime = picked);
-                            }
-                          },
-                          child: Container(
-                            width: 116,
-                            height: 116,
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: cs.primary,
-                                width: 3.0,
-                              ),
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                // Subtle clock-face markers at 12, 3, 6, 9
-                                Align(
-                                  alignment: Alignment.topCenter,
-                                  child: Container(
-                                    width: 4,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withOpacity(0.75),
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
+                      // Doubled Circular Clock-Face Time Picker (disabled ONLY when _useTime is false)
+                      Opacity(
+                        opacity: _useTime ? 1.0 : 0.42,
+                        child: IgnorePointer(
+                          ignoring: !_useTime,
+                          child: Material(
+                            color: _useTime
+                                ? cs.primaryContainer.withOpacity(0.45)
+                                : cs.surfaceContainerHighest.withOpacity(0.55),
+                            shape: const CircleBorder(),
+                            elevation: _useTime ? 4 : 0,
+                            shadowColor: cs.primary.withOpacity(0.35),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _useTime
+                                  ? () async {
+                                      final picked = await showTimePicker(
+                                        context: context,
+                                        initialTime: _selectedTime,
+                                      );
+                                      if (picked != null) {
+                                        setState(() => _selectedTime = picked);
+                                      }
+                                    }
+                                  : null,
+                              child: Container(
+                                width: 116,
+                                height: 116,
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: _useTime
+                                        ? cs.primary
+                                        : cs.outline.withOpacity(0.6),
+                                    width: _useTime ? 3.0 : 1.8,
                                   ),
                                 ),
-                                Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Container(
-                                    width: 4,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withOpacity(0.75),
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Container(
-                                    width: 6,
-                                    height: 4,
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withOpacity(0.75),
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Container(
-                                    width: 6,
-                                    height: 4,
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withOpacity(0.75),
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                ),
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
+                                child: Stack(
+                                  alignment: Alignment.center,
                                   children: [
-                                    Icon(Icons.access_time_filled_rounded, size: 20, color: cs.primary),
-                                    const SizedBox(height: 3),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                                        child: Text(
-                                          _selectedTime.format(context),
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontSize: 16.5,
-                                            fontWeight: FontWeight.w900,
-                                            color: cs.onSurface,
-                                          ),
+                                    // Subtle clock-face markers at 12, 3, 6, 9
+                                    Align(
+                                      alignment: Alignment.topCenter,
+                                      child: Container(
+                                        width: 4,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: (_useTime
+                                                  ? cs.primary
+                                                  : cs.outline)
+                                              .withOpacity(0.75),
+                                          borderRadius: BorderRadius.circular(2),
                                         ),
                                       ),
                                     ),
+                                    Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: Container(
+                                        width: 4,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: (_useTime
+                                                  ? cs.primary
+                                                  : cs.outline)
+                                              .withOpacity(0.75),
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Container(
+                                        width: 6,
+                                        height: 4,
+                                        decoration: BoxDecoration(
+                                          color: (_useTime
+                                                  ? cs.primary
+                                                  : cs.outline)
+                                              .withOpacity(0.75),
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Container(
+                                        width: 6,
+                                        height: 4,
+                                        decoration: BoxDecoration(
+                                          color: (_useTime
+                                                  ? cs.primary
+                                                  : cs.outline)
+                                              .withOpacity(0.75),
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                    ),
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _useTime
+                                              ? Icons.access_time_filled_rounded
+                                              : Icons.timer_off_outlined,
+                                          size: 20,
+                                          color: _useTime
+                                              ? cs.primary
+                                              : cs.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10),
+                                            child: Text(
+                                              _useTime
+                                                  ? _selectedTime.format(context)
+                                                  : context.tr(
+                                                      'Disabled',
+                                                      'معطّل',
+                                                    ),
+                                              maxLines: 1,
+                                              style: TextStyle(
+                                                fontSize: _useTime ? 16.5 : 13.5,
+                                                fontWeight: FontWeight.w900,
+                                                color: _useTime
+                                                    ? cs.onSurface
+                                                    : cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),

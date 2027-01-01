@@ -84,6 +84,30 @@ object LocationAlarmHelper {
             ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
     }
 
+    fun isWithinTimeWindow(
+        nowMillis: Long,
+        mode: String,
+        startMinutes: Int,
+        endMinutes: Int
+    ): Boolean {
+        if (mode == "any" || mode.isBlank()) return true
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return when (mode) {
+            "after" -> nowMin > startMinutes
+            "before" -> nowMin < endMinutes
+            "between" -> {
+                if (startMinutes <= endMinutes) {
+                    nowMin in startMinutes..endMinutes
+                } else {
+                    // Overnight range (e.g., 22:00 to 06:00)
+                    nowMin >= startMinutes || nowMin <= endMinutes
+                }
+            }
+            else -> true
+        }
+    }
+
     fun scheduleLocationAlarm(context: Context, payload: JSONObject): Boolean {
         val alarmId = payload.optString("alarmId", "")
         if (alarmId.isBlank()) return false

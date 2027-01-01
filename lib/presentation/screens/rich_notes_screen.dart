@@ -1,0 +1,1814 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/platform/native_voice_channel.dart';
+import '../../data/repositories/rich_notes_repository.dart';
+import '../../domain/entities/rich_note.dart';
+import '../../l10n/tr.dart';
+import '../providers/app_providers.dart';
+import 'alarm_editor_screen.dart';
+import 'rich_note_editor_screen.dart';
+
+class RichNotesScreen extends ConsumerStatefulWidget {
+  final bool pickMode;
+  final String? initialImportedText;
+  final String initialImportSource;
+
+  const RichNotesScreen({
+    super.key,
+    this.pickMode = false,
+    this.initialImportedText,
+    this.initialImportSource = 'u3m',
+  });
+
+  @override
+  ConsumerState<RichNotesScreen> createState() => _RichNotesScreenState();
+}
+
+class _RichNotesScreenState extends ConsumerState<RichNotesScreen> {
+  List<RichNote> _notes = const [];
+  List<String> _folders = RichNote.defaultFolders;
+  String _selectedFilter = 'all';
+  String _searchQuery = '';
+  String _sortMode = 'updated_desc'; // 'updated_desc' | 'updated_asc' | 'title'
+  bool _gridView = true;
+  bool _fabExpanded = false;
+  bool _loading = true;
+  DateTime? _lastSync;
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _initLoad();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initLoad() async {
+    final repo = ref.read(richNotesRepositoryProvider);
+    if (widget.initialImportedText != null &&
+        widget.initialImportedText!.trim().isNotEmpty) {
+      await repo.importFromContent(
+        content: widget.initialImportedText!,
+        source: widget.initialImportSource,
+      );
+    }
+    await _reload();
+  }
+
+  Future<void> _reload() async {
+    final repo = ref.read(richNotesRepositoryProvider);
+    final notes = await repo.loadAll();
+    final folders = await repo.loadFolders();
+    final lastSync = await repo.getLastSyncTime();
+    if (!mounted) return;
+    setState(() {
+      _notes = notes;
+      _folders = folders;
+      _lastSync = lastSync;
+      _loading = false;
+    });
+  }
+
+  List<RichNote> get _filteredNotes {
+    final q = _searchQuery.trim().toLowerCase();
+    final list = _notes.where((n) {
+      if (_selectedFilter == 'trash') return n.isTrashed;
+      if (n.isTrashed) return false;
+      if (_selectedFilter == 'archive') return n.isArchived;
+      if (n.isArchived) return false;
+
+      if (_selectedFilter == 'pinned' && !n.isPinned) return false;
+      if (_selectedFilter == 'linked' && n.linkedAlarmIds.isEmpty) return false;
+      if (_selectedFilter == 'samsung' && n.source != 'samsung') return false;
+      if (_selectedFilter == 'xiaomi' && n.source != 'xiaomi') return false;
+      if (_selectedFilter == 'checklist' &&
+          !n.isChecklistMode &&
+          n.checklistItems.isEmpty) {
+        return false;
+      }
+      if (_selectedFilter == 'sketch' && !n.hasSketch) return false;
+      if (_selectedFilter.startsWith('folder:')) {
+        final f = _selectedFilter.substring(7);
+        if (n.folder != f) return false;
+      }
+
+      if (q.isNotEmpty) {
+        final hay =
+            '${n.title} ${n.body} ${n.folder} ${n.tags.join(' ')} ${n.checklistItems.map((e) => e.text).join(' ')}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    list.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      switch (_sortMode) {
+        case 'updated_asc':
+          return a.updatedAtUtc.compareTo(b.updatedAtUtc);
+        case 'title':
+          return a.displayTitle.toLowerCase().compareTo(
+                b.displayTitle.toLowerCase(),
+              );
+        default:
+          return b.updatedAtUtc.compareTo(a.updatedAtUtc);
+      }
+    });
+    return list;
+  }
+
+  Future<void> _openQuickVoiceNote() async {
+    setState(() => _fabExpanded = false);
+    final folder = _selectedFilter.startsWith('folder:')
+        ? _selectedFilter.substring(7)
+        : 'General';
+    final spoken = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _QuickVoiceNoteSheet(),
+    );
+    if (spoken == null || spoken.trim().isEmpty || !mounted) return;
+    final repo = ref.read(richNotesRepositoryProvider);
+    final count = await repo.importFromContent(
+      content: spoken.trim(),
+      source: 'u3m',
+      fileName: '',
+    );
+    if (folder != 'General' && count > 0) {
+      final all = await repo.loadAll();
+      if (all.isNotEmpty) {
+        await repo.save(all.first.copyWith(folder: folder));
+      }
+    }
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Voice note saved!', 'تم حفظ الملاحظة الصوتية!'),
+          ),
+          backgroundColor: const Color(0xFF059669),
+        ),
+      );
+      NativeVoiceChannel().speak(
+        context.isAr ? 'تم حفظ الملاحظة' : 'Note saved',
+        language: context.isAr ? 'ar-EG' : 'en-US',
+      );
+    }
+  }
+
+  Future<void> _openEditor({
+    RichNote? note,
+    bool checklist = false,
+    bool sketch = false,
+  }) async {
+    setState(() => _fabExpanded = false);
+    final folder = _selectedFilter.startsWith('folder:')
+        ? _selectedFilter.substring(7)
+        : 'General';
+    final saved = await Navigator.of(context).push<RichNote?>(
+      MaterialPageRoute(
+        builder: (_) => RichNoteEditorScreen(
+          existing: note,
+          startAsChecklist: checklist,
+          openSketchOnLaunch: sketch,
+          initialFolder: folder,
+        ),
+      ),
+    );
+    await _reload();
+    if (widget.pickMode && saved != null && mounted) {
+      Navigator.pop(context, saved);
+    }
+  }
+
+  Future<void> _importFile({String source = 'u3m'}) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['txt', 'md', 'html', 'htm', 'json', 'sdocx'],
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.first;
+      final path = picked.path;
+      if (path == null) return;
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      final text = utf8.decode(bytes, allowMalformed: true);
+      final count = await ref.read(richNotesRepositoryProvider).importFromContent(
+            content: text,
+            source: source,
+            fileName: picked.name,
+          );
+      await _reload();
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Imported $count note(s) successfully',
+                'تم استيراد $count ملاحظة بنجاح',
+              ),
+            ),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Could not read this file format',
+                'تعذر قراءة هذا الملف',
+              ),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _importFromClipboard({String source = 'u3m'}) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text?.trim() ?? '';
+    if (raw.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr('Clipboard is empty', 'الحافظة فارغة'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final count = await ref.read(richNotesRepositoryProvider).importFromContent(
+          content: raw,
+          source: source,
+        );
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Imported $count note from clipboard',
+              'تم استيراد $count ملاحظة من الحافظة',
+            ),
+          ),
+          backgroundColor: const Color(0xFF059669),
+        ),
+      );
+    }
+  }
+
+  Future<void> _addFolderDialog() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('New Folder', 'مجلد جديد')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: context.tr('Folder name', 'اسم المجلد'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(context.tr('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(context.tr('Create', 'إنشاء')),
+          ),
+        ],
+      ),
+    );
+    if (name != null && name.isNotEmpty) {
+      await ref.read(richNotesRepositoryProvider).addFolder(name);
+      await _reload();
+      if (mounted) setState(() => _selectedFilter = 'folder:$name');
+    }
+  }
+
+  void _showSyncCenter() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final repo = ref.read(richNotesRepositoryProvider);
+    final uid = ref.read(currentUserIdProvider);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+            decoration: BoxDecoration(
+              color: (isDark ? const Color(0xFF0B1220) : Colors.white)
+                  .withOpacity(isDark ? 0.88 : 0.92),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(
+                color: Colors.white.withOpacity(isDark ? 0.22 : 0.90),
+              ),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.sync_rounded, color: Color(0xFF38BDF8)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Sync, Import & Export Center',
+                            'مركز المزامنة والاستيراد والتصدير',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      if (_lastSync != null)
+                        Text(
+                          DateFormat('HH:mm').format(_lastSync!),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isDark ? Colors.white60 : Colors.black54,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF38BDF8).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFF38BDF8).withOpacity(0.35),
+                      ),
+                    ),
+                    child: Text(
+                      context.tr(
+                        'Because Samsung Notes and Xiaomi Notes do not expose a public background sync API, U3m Notes syncs via direct Android Share, file import/export (.txt / .md / .html / .json / .sdocx), and smart clipboard import.',
+                        'نظراً لأن Samsung Notes وXiaomi Notes لا يتيحان واجهة مزامنة خلفية عامة، تتم المزامنة بسلاسة عبر المشاركة المباشرة من التطبيقين، واستيراد/تصدير الملفات (.txt / .md / .html / .json / .sdocx)، والاستيراد الذكي من الحافظة.',
+                      ),
+                      style: const TextStyle(fontSize: 11.8, height: 1.45),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _SyncBridgeCard(
+                    title: 'Samsung Notes',
+                    subtitle: context.tr(
+                      'Import exported notes or send directly to Samsung Notes',
+                      'استيراد ملاحظات سامسونج أو إرسالها مباشرة لتطبيق Samsung Notes',
+                    ),
+                    color: const Color(0xFF2563EB),
+                    icon: Icons.phone_android_rounded,
+                    actions: [
+                      _BridgeAction(
+                        label: context.tr('Import File', 'استيراد ملف'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFile(source: 'samsung');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Paste', 'من الحافظة'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFromClipboard(source: 'samsung');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Open App', 'فتح التطبيق'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          repo.openExternalApp(
+                            RichNotesRepository.samsungNotesPkg,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _SyncBridgeCard(
+                    title: 'Xiaomi Notes',
+                    subtitle: context.tr(
+                      'Import exported notes or send directly to Xiaomi Notes',
+                      'استيراد ملاحظات شاومي أو إرسالها مباشرة لتطبيق Xiaomi Notes',
+                    ),
+                    color: const Color(0xFFF97316),
+                    icon: Icons.note_alt_outlined,
+                    actions: [
+                      _BridgeAction(
+                        label: context.tr('Import File', 'استيراد ملف'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFile(source: 'xiaomi');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Paste', 'من الحافظة'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFromClipboard(source: 'xiaomi');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Open App', 'فتح التطبيق'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          repo.openExternalApp(
+                            RichNotesRepository.xiaomiNotesPkg,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _SyncBridgeCard(
+                    title: context.tr('U3m Backup & Cloud', 'نسخ U3m الاحتياطي والسحابة'),
+                    subtitle: context.tr(
+                      'Lossless JSON backup, Markdown/TXT export & Firebase sync',
+                      'نسخة احتياطية كاملة JSON وتصدير Markdown/TXT ومزامنة سحابية',
+                    ),
+                    color: const Color(0xFF10B981),
+                    icon: Icons.cloud_sync_rounded,
+                    actions: [
+                      _BridgeAction(
+                        label: context.tr('Export JSON', 'تصدير JSON'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          repo.exportAllBackup(format: 'json');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Export MD', 'تصدير MD'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          repo.exportAllBackup(format: 'md');
+                        },
+                      ),
+                      _BridgeAction(
+                        label: context.tr('Import', 'استيراد'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _importFile(source: 'u3m');
+                        },
+                      ),
+                      if (uid != 'local_user')
+                        _BridgeAction(
+                          label: context.tr('Cloud Sync', 'مزامنة سحابية'),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            final count = await repo.syncWithFirebase(uid);
+                            await _reload();
+                            if (mounted) {
+                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    count >= 0
+                                        ? context.tr(
+                                            'Synced $count notes with Cloud',
+                                            'تمت مزامنة $count ملاحظة مع السحابة',
+                                          )
+                                        : context.tr(
+                                            'Cloud sync unavailable right now',
+                                            'المزامنة السحابية غير متاحة حالياً',
+                                          ),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showNoteActions(RichNote note) {
+    final repo = ref.read(richNotesRepositoryProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: (isDark ? const Color(0xFF0F172A) : Colors.white)
+                  .withOpacity(isDark ? 0.88 : 0.94),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (note.isTrashed) ...[
+                  ListTile(
+                    leading: const Icon(Icons.restore_from_trash_rounded,
+                        color: Color(0xFF10B981)),
+                    title: Text(context.tr('Restore', 'استعادة')),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.restoreFromTrash(note.id);
+                      await _reload();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.delete_forever_rounded,
+                        color: Color(0xFFEF4444)),
+                    title: Text(context.tr('Delete Forever', 'حذف نهائي')),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.deletePermanently(note.id);
+                      await _reload();
+                    },
+                  ),
+                ] else ...[
+                  ListTile(
+                    leading: Icon(
+                      note.isPinned
+                          ? Icons.push_pin_outlined
+                          : Icons.push_pin_rounded,
+                    ),
+                    title: Text(
+                      note.isPinned
+                          ? context.tr('Unpin', 'إلغاء التثبيت')
+                          : context.tr('Pin to top', 'تثبيت في الأعلى'),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.save(note.copyWith(isPinned: !note.isPinned));
+                      await _reload();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.alarm_add_rounded,
+                        color: Color(0xFF10B981)),
+                    title: Text(
+                      context.tr(
+                        'Create Alarm Linked to Note',
+                        'إنشاء منبّه مرتبط بهذه الملاحظة',
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AlarmEditorScreen(
+                            initialLinkedNoteId: note.id,
+                            initialLinkedNoteTitle: note.displayTitle,
+                            initialNotesText: note.toPlainText(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.copy_rounded),
+                    title: Text(context.tr('Duplicate', 'نسخ الملاحظة')),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.duplicate(note);
+                      await _reload();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.send_to_mobile_rounded,
+                        color: Color(0xFF2563EB)),
+                    title: Text(
+                      context.tr('Send to Samsung Notes', 'إرسال إلى Samsung Notes'),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      repo.shareTextToApp(
+                        title: note.displayTitle,
+                        text: note.toPlainText(),
+                        targetPackage: RichNotesRepository.samsungNotesPkg,
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.send_rounded,
+                        color: Color(0xFFF97316)),
+                    title: Text(
+                      context.tr('Send to Xiaomi Notes', 'إرسال إلى Xiaomi Notes'),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      repo.shareTextToApp(
+                        title: note.displayTitle,
+                        text: note.toPlainText(),
+                        targetPackage: RichNotesRepository.xiaomiNotesPkg,
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      note.isArchived
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                    ),
+                    title: Text(
+                      note.isArchived
+                          ? context.tr('Unarchive', 'إلغاء الأرشفة')
+                          : context.tr('Archive', 'أرشفة'),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.save(
+                        note.copyWith(isArchived: !note.isArchived),
+                      );
+                      await _reload();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.delete_outline_rounded,
+                        color: Color(0xFFEF4444)),
+                    title: Text(context.tr('Move to Trash', 'نقل إلى السلة')),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await repo.moveToTrash(note.id);
+                      await _reload();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
+    final notes = _filteredNotes;
+    final pinned = notes.where((n) => n.isPinned).toList();
+    final others = notes.where((n) => !n.isPinned).toList();
+    final totalActive = _notes.where((n) => !n.isTrashed && !n.isArchived).length;
+
+    return Scaffold(
+      backgroundColor:
+          isDark ? const Color(0xFF050811) : const Color(0xFFEAF1FB),
+      body: Stack(
+        children: [
+          // Rich luminous ambient backdrop orbs
+          Positioned(
+            top: -100,
+            right: -70,
+            child: _AmbientOrb(
+              size: 320,
+              color: const Color(0xFF38BDF8).withOpacity(isDark ? 0.30 : 0.28),
+            ),
+          ),
+          Positioned(
+            top: 220,
+            left: -90,
+            child: _AmbientOrb(
+              size: 280,
+              color: const Color(0xFF8B5CF6).withOpacity(isDark ? 0.26 : 0.22),
+            ),
+          ),
+          Positioned(
+            bottom: -80,
+            right: -40,
+            child: _AmbientOrb(
+              size: 260,
+              color: const Color(0xFF10B981).withOpacity(isDark ? 0.24 : 0.20),
+            ),
+          ),
+
+          SafeArea(
+            child: Column(
+              children: [
+                // Frosted Glass Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+                        decoration: BoxDecoration(
+                          color: (isDark ? Colors.white : Colors.white)
+                              .withOpacity(isDark ? 0.08 : 0.65),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: Colors.white
+                                .withOpacity(isDark ? 0.20 : 0.90),
+                            width: 1.3,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    color: textPrimary,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => Navigator.pop(context),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        widget.pickMode
+                                            ? context.tr(
+                                                'Select Note for Alarm',
+                                                'اختر ملاحظة لربطها بالمنبّه',
+                                              )
+                                            : context.tr(
+                                                'U3m Notes',
+                                                'ملاحظات U3m',
+                                              ),
+                                        style: TextStyle(
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w900,
+                                          color: textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '$totalActive ${context.tr('notes', 'ملاحظة')}  •  Samsung & Xiaomi Bridge',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'Sync / Import / Export',
+                                    'المزامنة والاستيراد والتصدير',
+                                  ),
+                                  icon: Icon(
+                                    Icons.sync_rounded,
+                                    color: const Color(0xFF38BDF8),
+                                  ),
+                                  onPressed: _showSyncCenter,
+                                ),
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'Toggle Grid / List',
+                                    'تبديل الشبكة / القائمة',
+                                  ),
+                                  icon: Icon(
+                                    _gridView
+                                        ? Icons.view_agenda_outlined
+                                        : Icons.grid_view_rounded,
+                                    color: textPrimary,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _gridView = !_gridView),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: Icon(Icons.sort_rounded,
+                                      color: textPrimary),
+                                  onSelected: (v) =>
+                                      setState(() => _sortMode = v),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'updated_desc',
+                                      child: Text(
+                                        context.tr('Newest first', 'الأحدث أولاً'),
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'updated_asc',
+                                      child: Text(
+                                        context.tr('Oldest first', 'الأقدم أولاً'),
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'title',
+                                      child: Text(
+                                        context.tr('Title A–Z', 'حسب العنوان'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            // Glass search bar
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              child: Container(
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: (isDark ? Colors.black : Colors.white)
+                                      .withOpacity(isDark ? 0.25 : 0.72),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: Colors.white
+                                        .withOpacity(isDark ? 0.14 : 0.85),
+                                  ),
+                                ),
+                                child: TextField(
+                                  controller: _searchCtrl,
+                                  onChanged: (v) =>
+                                      setState(() => _searchQuery = v),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    prefixIcon: Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                      color: textMuted,
+                                    ),
+                                    suffixIcon: _searchQuery.isNotEmpty
+                                        ? IconButton(
+                                            icon: Icon(
+                                              Icons.close_rounded,
+                                              size: 18,
+                                              color: textMuted,
+                                            ),
+                                            onPressed: () {
+                                              _searchCtrl.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
+                                          )
+                                        : null,
+                                    hintText: context.tr(
+                                      'Search notes, tags, checklists...',
+                                      'ابحث في الملاحظات والوسوم والقوائم...',
+                                    ),
+                                    hintStyle: TextStyle(
+                                      fontSize: 12.5,
+                                      color: textMuted,
+                                    ),
+                                    border: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Smart Filters & Folders horizontal strip
+                SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    children: [
+                      _FilterGlassChip(
+                        label: context.tr('All', 'الكل'),
+                        selected: _selectedFilter == 'all',
+                        onTap: () => setState(() => _selectedFilter = 'all'),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Pinned', 'المثبّتة'),
+                        icon: Icons.push_pin_rounded,
+                        selected: _selectedFilter == 'pinned',
+                        onTap: () => setState(() => _selectedFilter = 'pinned'),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Alarms', 'مرتبطة بمنبّه'),
+                        icon: Icons.alarm_rounded,
+                        color: const Color(0xFF10B981),
+                        selected: _selectedFilter == 'linked',
+                        onTap: () => setState(() => _selectedFilter = 'linked'),
+                      ),
+                      _FilterGlassChip(
+                        label: 'Samsung',
+                        color: const Color(0xFF2563EB),
+                        selected: _selectedFilter == 'samsung',
+                        onTap: () => setState(() => _selectedFilter = 'samsung'),
+                      ),
+                      _FilterGlassChip(
+                        label: 'Xiaomi',
+                        color: const Color(0xFFF97316),
+                        selected: _selectedFilter == 'xiaomi',
+                        onTap: () => setState(() => _selectedFilter = 'xiaomi'),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Checklists', 'قوائم'),
+                        icon: Icons.checklist_rounded,
+                        selected: _selectedFilter == 'checklist',
+                        onTap: () =>
+                            setState(() => _selectedFilter = 'checklist'),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Sketches', 'رسومات'),
+                        icon: Icons.draw_rounded,
+                        selected: _selectedFilter == 'sketch',
+                        onTap: () => setState(() => _selectedFilter = 'sketch'),
+                      ),
+                      ..._folders.map(
+                        (f) => _FilterGlassChip(
+                          label: f,
+                          icon: Icons.folder_outlined,
+                          selected: _selectedFilter == 'folder:$f',
+                          onTap: () =>
+                              setState(() => _selectedFilter = 'folder:$f'),
+                        ),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('+ Folder', '+ مجلد'),
+                        selected: false,
+                        onTap: _addFolderDialog,
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Archive', 'الأرشيف'),
+                        icon: Icons.archive_outlined,
+                        selected: _selectedFilter == 'archive',
+                        onTap: () =>
+                            setState(() => _selectedFilter = 'archive'),
+                      ),
+                      _FilterGlassChip(
+                        label: context.tr('Trash', 'السلة'),
+                        icon: Icons.delete_outline_rounded,
+                        color: const Color(0xFFEF4444),
+                        selected: _selectedFilter == 'trash',
+                        onTap: () => setState(() => _selectedFilter = 'trash'),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Empty trash bar
+                if (_selectedFilter == 'trash' && notes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          await ref
+                              .read(richNotesRepositoryProvider)
+                              .emptyTrash();
+                          await _reload();
+                        },
+                        icon: const Icon(
+                          Icons.delete_forever_rounded,
+                          color: Color(0xFFEF4444),
+                          size: 18,
+                        ),
+                        label: Text(
+                          context.tr('Empty Trash', 'تفريغ السلة'),
+                          style: const TextStyle(color: Color(0xFFEF4444)),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // Notes Grid / List
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : notes.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(28),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.auto_stories_outlined,
+                                      size: 64,
+                                      color: textMuted.withOpacity(0.55),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      context.tr(
+                                        'No notes here yet',
+                                        'لا توجد ملاحظات هنا بعد',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      context.tr(
+                                        'Tap + to create a rich note, checklist, or sketch — or tap Sync to import from Samsung / Xiaomi Notes.',
+                                        'اضغط + لإنشاء ملاحظة أو قائمة أو رسم يدوي، أو اضغط أيقونة المزامنة للاستيراد من Samsung / Xiaomi Notes.',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _reload,
+                              child: ListView(
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 10, 14, 120),
+                                children: [
+                                  if (pinned.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                          bottom: 8, left: 4, right: 4),
+                                      child: Text(
+                                        context.tr('PINNED', 'المثبّتة'),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                    _buildCollection(pinned, isDark),
+                                    if (others.isNotEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                            bottom: 8, left: 4, right: 4),
+                                        child: Text(
+                                          context.tr('OTHERS', 'أخرى'),
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.8,
+                                            color: textMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                  if (others.isNotEmpty)
+                                    _buildCollection(others, isDark),
+                                ],
+                              ),
+                            ),
+                ),
+              ],
+            ),
+          ),
+
+          // Expandable Floating Action Buttons
+          Positioned(
+            bottom: 20,
+            right: 18,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (_fabExpanded) ...[
+                  _MiniFab(
+                    icon: Icons.mic_rounded,
+                    label: context.tr('Voice Note', 'ملاحظة بالصوت'),
+                    color: const Color(0xFFDC2626),
+                    onTap: _openQuickVoiceNote,
+                  ),
+                  const SizedBox(height: 10),
+                  _MiniFab(
+                    icon: Icons.draw_rounded,
+                    label: context.tr('Sketch', 'رسم يدوي'),
+                    color: const Color(0xFF8B5CF6),
+                    onTap: () => _openEditor(sketch: true),
+                  ),
+                  const SizedBox(height: 10),
+                  _MiniFab(
+                    icon: Icons.checklist_rounded,
+                    label: context.tr('Checklist', 'قائمة مهام'),
+                    color: const Color(0xFF10B981),
+                    onTap: () => _openEditor(checklist: true),
+                  ),
+                  const SizedBox(height: 10),
+                  _MiniFab(
+                    icon: Icons.edit_note_rounded,
+                    label: context.tr('Text Note', 'ملاحظة نصية'),
+                    color: const Color(0xFF0EA5E9),
+                    onTap: () => _openEditor(),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                FloatingActionButton(
+                  heroTag: 'u3m_notes_main_fab',
+                  backgroundColor: const Color(0xFF0EA5E9),
+                  foregroundColor: Colors.white,
+                  elevation: 8,
+                  onPressed: () {
+                    if (widget.pickMode) {
+                      _openEditor();
+                    } else {
+                      setState(() => _fabExpanded = !_fabExpanded);
+                    }
+                  },
+                  child: Icon(
+                    _fabExpanded ? Icons.close_rounded : Icons.add_rounded,
+                    size: 30,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCollection(List<RichNote> items, bool isDark) {
+    if (_gridView) {
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 0.90,
+        ),
+        itemCount: items.length,
+        itemBuilder: (_, i) => _buildNoteCard(items[i], isDark),
+      );
+    }
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => _buildNoteCard(items[i], isDark, isList: true),
+    );
+  }
+
+  Widget _buildNoteCard(RichNote note, bool isDark, {bool isList = false}) {
+    final accent = note.accentColor;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
+
+    return GestureDetector(
+      onTap: () {
+        if (widget.pickMode) {
+          Navigator.pop(context, note);
+        } else {
+          _openEditor(note: note);
+        }
+      },
+      onLongPress: () => _showNoteActions(note),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        accent.withOpacity(0.18),
+                        const Color(0xFF0F172A).withOpacity(0.66),
+                      ]
+                    : [
+                        Colors.white.withOpacity(0.84),
+                        accent.withOpacity(0.10),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: note.isPinned
+                    ? accent.withOpacity(0.75)
+                    : Colors.white.withOpacity(isDark ? 0.20 : 0.92),
+                width: note.isPinned ? 1.8 : 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(isDark ? 0.30 : 0.07),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: isList ? MainAxisSize.min : MainAxisSize.max,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        note.folder,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: textMuted,
+                        ),
+                      ),
+                    ),
+                    if (note.source == 'samsung')
+                      _SourceDot(label: 'S', color: const Color(0xFF2563EB)),
+                    if (note.source == 'xiaomi')
+                      _SourceDot(label: 'X', color: const Color(0xFFF97316)),
+                    if (note.isLocked)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.lock_rounded,
+                          size: 14,
+                          color: Color(0xFFF59E0B),
+                        ),
+                      ),
+                    if (note.isPinned)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.push_pin_rounded,
+                          size: 14,
+                          color: accent,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  note.displayTitle,
+                  maxLines: isList ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (isList)
+                  Text(
+                    note.previewSnippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: textMuted,
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: Text(
+                      note.previewSnippet,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        height: 1.4,
+                        color: textMuted,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      DateFormat('MM/dd HH:mm')
+                          .format(note.updatedAtUtc.toLocal()),
+                      style: TextStyle(fontSize: 10.5, color: textMuted),
+                    ),
+                    const Spacer(),
+                    if (note.checklistItems.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(
+                          '☑ ${note.completedChecklistCount}/${note.checklistItems.length}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    if (note.hasSketch)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(Icons.draw_rounded, size: 13, color: accent),
+                      ),
+                    if (note.imagePaths.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(Icons.image_outlined,
+                            size: 13, color: textMuted),
+                      ),
+                    if (note.linkedAlarmIds.isNotEmpty)
+                      const Icon(
+                        Icons.alarm_on_rounded,
+                        size: 14,
+                        color: Color(0xFF10B981),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AmbientOrb extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _AmbientOrb({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color, color.withOpacity(0.0)],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterGlassChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterGlassChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeColor = color ?? const Color(0xFF0EA5E9);
+    return Padding(
+      padding: const EdgeInsets.only(right: 6, top: 4, bottom: 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? activeColor
+                : (isDark ? Colors.white : Colors.white)
+                    .withOpacity(isDark ? 0.10 : 0.72),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected
+                  ? activeColor
+                  : Colors.white.withOpacity(isDark ? 0.18 : 0.90),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : Colors.black87),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : Colors.black87),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceDot extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _SourceDot({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 4),
+      width: 16,
+      height: 16,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniFab extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _MiniFab({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(18),
+      elevation: 6,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: Colors.white, size: 19),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BridgeAction {
+  final String label;
+  final VoidCallback onTap;
+  const _BridgeAction({required this.label, required this.onTap});
+}
+
+class _SyncBridgeCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color color;
+  final IconData icon;
+  final List<_BridgeAction> actions;
+
+  const _SyncBridgeCard({
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.icon,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withOpacity(isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withOpacity(0.38)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 11.8,
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: actions
+                .map(
+                  (a) => FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: color.withOpacity(0.20),
+                      foregroundColor:
+                          isDark ? Colors.white : const Color(0xFF0F172A),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(0, 34),
+                    ),
+                    onPressed: a.onTap,
+                    child: Text(
+                      a.label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickVoiceNoteSheet extends StatefulWidget {
+  const _QuickVoiceNoteSheet();
+
+  @override
+  State<_QuickVoiceNoteSheet> createState() => _QuickVoiceNoteSheetState();
+}
+
+class _QuickVoiceNoteSheetState extends State<_QuickVoiceNoteSheet> {
+  final NativeVoiceChannel _voice = NativeVoiceChannel();
+  StreamSubscription<VoiceEvent>? _sub;
+  bool _listening = false;
+  String _transcript = '';
+  String _status = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    if (_listening) _voice.cancelListening();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    final ok = await _voice.hasRecordPermission();
+    if (!ok) {
+      await _voice.requestRecordPermission();
+      if (mounted) {
+        setState(() {
+          _status = context.tr(
+            'Grant microphone permission then tap the mic',
+            'اسمح بإذن الميكروفون ثم اضغط على زر المايك',
+          );
+        });
+      }
+      return;
+    }
+
+    _sub?.cancel();
+    _sub = _voice.events.listen((ev) {
+      if (!mounted) return;
+      if (ev.type == 'partial' && (ev.text ?? '').trim().isNotEmpty) {
+        setState(() => _transcript = ev.text!.trim());
+      } else if (ev.type == 'result' && (ev.text ?? '').trim().isNotEmpty) {
+        setState(() {
+          _transcript = ev.text!.trim();
+          _listening = false;
+        });
+      } else if (ev.type == 'error' || ev.type == 'end') {
+        setState(() {
+          _listening = false;
+          if (_transcript.isEmpty && ev.type == 'error') {
+            _status = ev.message ??
+                context.tr('No speech detected, try again', 'لم يتم سماع صوت، حاول مجدداً');
+          }
+        });
+      }
+    });
+
+    setState(() {
+      _listening = true;
+      _status = '';
+    });
+    await _voice.startListening(
+      language: context.isAr ? 'ar-EG' : 'en-US',
+      preferOffline: false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+          decoration: BoxDecoration(
+            color: (isDark ? const Color(0xFF0B1220) : Colors.white)
+                .withOpacity(isDark ? 0.88 : 0.94),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border.all(
+              color: Colors.white.withOpacity(isDark ? 0.22 : 0.90),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.tr('Voice Note Dictation', 'إنشاء ملاحظة بالإملاء الصوتي'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              GestureDetector(
+                onTap: () async {
+                  if (_listening) {
+                    await _voice.stopListening();
+                    if (mounted) setState(() => _listening = false);
+                  } else {
+                    await _start();
+                  }
+                },
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _listening
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF0EA5E9),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_listening
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF0EA5E9))
+                            .withOpacity(0.45),
+                        blurRadius: 20,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    _listening ? Icons.stop_rounded : Icons.mic_rounded,
+                    color: Colors.white,
+                    size: 38,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _transcript.isNotEmpty
+                    ? _transcript
+                    : (_status.isNotEmpty
+                        ? _status
+                        : context.tr(
+                            'Speak your note now...',
+                            'تكلّم الآن لتحويل كلامك إلى ملاحظة...',
+                          )),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  fontWeight:
+                      _transcript.isNotEmpty ? FontWeight.w700 : FontWeight.w500,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(context.tr('Cancel', 'إلغاء')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _transcript.trim().isEmpty
+                          ? null
+                          : () => Navigator.pop(context, _transcript.trim()),
+                      icon: const Icon(Icons.check_rounded),
+                      label: Text(context.tr('Save Note', 'حفظ الملاحظة')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

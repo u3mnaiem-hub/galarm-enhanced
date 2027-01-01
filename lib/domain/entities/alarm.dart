@@ -133,6 +133,11 @@ class SnoozeConfig {
   final int locationRadiusMeters; // Default 150m
   final int locationDelayMinutes; // Delay after arrival before ringing (default 25m, customizable)
   final int locationTimeoutMinutes; // Wait window when time+location not met (default 60m)
+  final String locationTimeMode; // 'any' | 'between' | 'after' | 'before'
+  final int locationStartMinutes; // Minutes from midnight for 'between' start / 'after'
+  final int locationEndMinutes; // Minutes from midnight for 'between' end / 'before'
+  final String linkedNoteId; // Optional linked U3m RichNote ID
+  final String linkedNoteTitle; // Cached title of the linked U3m RichNote
 
   const SnoozeConfig({
     this.snoozeDurationMinutes = 5,
@@ -154,6 +159,11 @@ class SnoozeConfig {
     this.locationRadiusMeters = 150,
     this.locationDelayMinutes = 25,
     this.locationTimeoutMinutes = 60,
+    this.locationTimeMode = 'any',
+    this.locationStartMinutes = 480,
+    this.locationEndMinutes = 1080,
+    this.linkedNoteId = '',
+    this.linkedNoteTitle = '',
   });
 
   bool get hasValidLocation =>
@@ -179,6 +189,11 @@ class SnoozeConfig {
         'locationRadiusMeters': locationRadiusMeters,
         'locationDelayMinutes': locationDelayMinutes,
         'locationTimeoutMinutes': locationTimeoutMinutes,
+        'locationTimeMode': locationTimeMode,
+        'locationStartMinutes': locationStartMinutes,
+        'locationEndMinutes': locationEndMinutes,
+        'linkedNoteId': linkedNoteId,
+        'linkedNoteTitle': linkedNoteTitle,
       };
 
   factory SnoozeConfig.fromJson(Map<String, dynamic> json) => SnoozeConfig(
@@ -210,6 +225,13 @@ class SnoozeConfig {
             (json['locationDelayMinutes'] as num?)?.toInt() ?? 25,
         locationTimeoutMinutes:
             (json['locationTimeoutMinutes'] as num?)?.toInt() ?? 60,
+        locationTimeMode: (json['locationTimeMode'] as String?) ?? 'any',
+        locationStartMinutes:
+            (json['locationStartMinutes'] as num?)?.toInt() ?? 480,
+        locationEndMinutes:
+            (json['locationEndMinutes'] as num?)?.toInt() ?? 1080,
+        linkedNoteId: (json['linkedNoteId'] as String?) ?? '',
+        linkedNoteTitle: (json['linkedNoteTitle'] as String?) ?? '',
       );
 
   String toJsonString() => jsonEncode(toJson());

@@ -377,6 +377,79 @@ class MainActivity : FlutterActivity() {
                         pendingSharedLocationText = null
                         result.success(shared)
                     }
+                    "shareFile" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        val mime = call.argument<String>("mimeType") ?: "text/plain"
+                        val title = call.argument<String>("title") ?: "U3m Note"
+                        val pkg = call.argument<String>("packageName")
+                        val ok = try {
+                            val srcFile = File(path)
+                            val uri = FileProvider.getUriForFile(
+                                this,
+                                "$packageName.fileprovider",
+                                srcFile
+                            )
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = mime
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, title)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                if (!pkg.isNullOrBlank()) {
+                                    setPackage(pkg)
+                                }
+                            }
+                            try {
+                                startActivity(sendIntent)
+                            } catch (_: Exception) {
+                                sendIntent.`package` = null
+                                startActivity(Intent.createChooser(sendIntent, title))
+                            }
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                        result.success(ok)
+                    }
+                    "shareTextToApp" -> {
+                        val title = call.argument<String>("title") ?: "U3m Note"
+                        val text = call.argument<String>("text") ?: ""
+                        val pkg = call.argument<String>("packageName")
+                        val ok = try {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, title)
+                                putExtra(Intent.EXTRA_TEXT, text)
+                                if (!pkg.isNullOrBlank()) {
+                                    setPackage(pkg)
+                                }
+                            }
+                            try {
+                                startActivity(sendIntent)
+                            } catch (_: Exception) {
+                                sendIntent.`package` = null
+                                startActivity(Intent.createChooser(sendIntent, title))
+                            }
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                        result.success(ok)
+                    }
+                    "openExternalApp" -> {
+                        val pkg = call.argument<String>("packageName") ?: ""
+                        val ok = try {
+                            val launch = packageManager.getLaunchIntentForPackage(pkg)
+                            if (launch != null) {
+                                startActivity(launch)
+                                true
+                            } else {
+                                false
+                            }
+                        } catch (_: Exception) {
+                            false
+                        }
+                        result.success(ok)
+                    }
                     "hasLocationPermission" -> {
                         result.success(
                             mapOf(
@@ -673,6 +746,9 @@ class MainActivity : FlutterActivity() {
         val locationRadiusMeters = (args["locationRadiusMeters"] as? Number)?.toInt() ?: 150
         val locationDelayMinutes = (args["locationDelayMinutes"] as? Number)?.toInt() ?: 25
         val locationTimeoutMinutes = (args["locationTimeoutMinutes"] as? Number)?.toInt() ?: 60
+        val locationTimeMode = args["locationTimeMode"] as? String ?: "any"
+        val locationStartMinutes = (args["locationStartMinutes"] as? Number)?.toInt() ?: 480
+        val locationEndMinutes = (args["locationEndMinutes"] as? Number)?.toInt() ?: 1080
 
         // Persist alarm metadata so BootCompletedReceiver can reschedule after reboot/timezone change
         val prefs = getSharedPreferences("galarm_native_store", Context.MODE_PRIVATE)
@@ -708,6 +784,9 @@ class MainActivity : FlutterActivity() {
             put("locationRadiusMeters", locationRadiusMeters)
             put("locationDelayMinutes", locationDelayMinutes)
             put("locationTimeoutMinutes", locationTimeoutMinutes)
+            put("locationTimeMode", locationTimeMode)
+            put("locationStartMinutes", locationStartMinutes)
+            put("locationEndMinutes", locationEndMinutes)
         }
         prefs.edit()
             .putString("alarm_$alarmId", payload.toString())

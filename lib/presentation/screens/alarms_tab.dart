@@ -14,6 +14,7 @@ import 'alarm_chat_screen.dart';
 import 'alarm_editor_screen.dart';
 import 'alarm_history_screen.dart';
 import 'calendar_alarms_screen.dart';
+import 'rich_notes_screen.dart';
 import 'help_screen.dart';
 
 class AlarmsTab extends ConsumerStatefulWidget {
@@ -505,27 +506,47 @@ class _AlarmsTabState extends ConsumerState<AlarmsTab>
                         ],
                       ),
                       const SizedBox(height: 2),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
-                        padding: EdgeInsets.zero,
-                        tooltip: context.tr('Switch Language (AR / EN)', 'تبديل اللغة (عربي / إنجليزي)'),
-                        onPressed: _toggleQuickLanguage,
-                        icon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.language_rounded, size: 19),
-                            const SizedBox(width: 3),
-                            Text(
-                              context.isAr ? 'EN' : 'ع',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: Theme.of(context).appBarTheme.foregroundColor,
-                              ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                            tooltip: context.tr('Switch Language (AR / EN)', 'تبديل اللغة (عربي / إنجليزي)'),
+                            onPressed: _toggleQuickLanguage,
+                            icon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.language_rounded, size: 19),
+                                const SizedBox(width: 3),
+                                Text(
+                                  context.isAr ? 'EN' : 'ع',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Theme.of(context).appBarTheme.foregroundColor,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.auto_stories_rounded, size: 22),
+                            tooltip: context.tr('U3m Notes', 'ملاحظات U3m'),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const RichNotesScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),

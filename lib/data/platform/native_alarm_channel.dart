@@ -36,6 +36,9 @@ class NativeAlarmChannel {
     int locationRadiusMeters = 150,
     int locationDelayMinutes = 25,
     int locationTimeoutMinutes = 60,
+    String locationTimeMode = 'any',
+    int locationStartMinutes = 480,
+    int locationEndMinutes = 1080,
   }) async {
     final result = await _channel.invokeMethod<bool>('scheduleExactAlarm', {
       'requestCode': alarmRequestCode,
@@ -69,6 +72,9 @@ class NativeAlarmChannel {
       'locationRadiusMeters': locationRadiusMeters,
       'locationDelayMinutes': locationDelayMinutes,
       'locationTimeoutMinutes': locationTimeoutMinutes,
+      'locationTimeMode': locationTimeMode,
+      'locationStartMinutes': locationStartMinutes,
+      'locationEndMinutes': locationEndMinutes,
     });
     return result ?? false;
   }

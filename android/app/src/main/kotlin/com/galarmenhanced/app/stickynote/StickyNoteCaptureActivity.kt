@@ -2,6 +2,7 @@ package com.galarmenhanced.app.stickynote
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -30,8 +34,12 @@ class StickyNoteCaptureActivity : Activity() {
     private var isRecording = false
     private var recordedAudioPath: String? = null
     private var recordingSeconds = 0
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isDictating = false
+    private var dictationBaseText = ""
     private val timerHandler = Handler(Looper.getMainLooper())
     private lateinit var micButton: Button
+    private lateinit var dictateButton: Button
     private lateinit var statusLabel: TextView
     private lateinit var noteInput: EditText
 
@@ -127,6 +135,32 @@ class StickyNoteCaptureActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         }
 
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 0, 0, dp(10)) }
+        }
+
+        val dictateBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#0284C7"))
+            cornerRadius = dp(12).toFloat()
+        }
+
+        dictateButton = Button(this).apply {
+            text = "🗣️ إملاء صوتي"
+            setTextColor(Color.WHITE)
+            background = dictateBg
+            isAllCaps = false
+            setOnClickListener { toggleDictation() }
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { setMargins(0, 0, dp(6), 0) }
+        }
+
         val micBg = GradientDrawable().apply {
             setColor(Color.parseColor("#D97706"))
             cornerRadius = dp(12).toFloat()
@@ -139,10 +173,14 @@ class StickyNoteCaptureActivity : Activity() {
             isAllCaps = false
             setOnClickListener { toggleRecording() }
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, 0, dp(10)) }
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { setMargins(dp(6), 0, 0, 0) }
         }
+
+        actionsRow.addView(dictateButton)
+        actionsRow.addView(micButton)
 
         val saveBg = GradientDrawable().apply {
             setColor(Color.parseColor("#1E293B"))
@@ -164,12 +202,115 @@ class StickyNoteCaptureActivity : Activity() {
         card.addView(title)
         card.addView(noteInput)
         card.addView(statusLabel)
-        card.addView(micButton)
+        card.addView(actionsRow)
         card.addView(saveButton)
         scrollWrapper.addView(card)
         root.addView(scrollWrapper)
         setContentView(root)
         noteInput.requestFocus()
+    }
+
+    private fun toggleDictation() {
+        if (isDictating) {
+            stopDictation()
+        } else {
+            startDictation()
+        }
+    }
+
+    private fun startDictation() {
+        if (isRecording) {
+            stopRecording()
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 4103)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "خدمة التعرف على الصوت غير متاحة على هذا الجهاز", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        dictationBaseText = noteInput.text.toString().trim()
+        runCatching { speechRecognizer?.destroy() }
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    statusLabel.setTextColor(Color.parseColor("#0284C7"))
+                    statusLabel.text = "جاري الاستماع... تكلّم الآن"
+                }
+
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {
+                    statusLabel.text = "جاري تحويل الصوت إلى نص..."
+                }
+
+                override fun onError(error: Int) {
+                    isDictating = false
+                    (dictateButton.background as? GradientDrawable)?.setColor(Color.parseColor("#0284C7"))
+                    dictateButton.text = "🗣️ إملاء صوتي"
+                    statusLabel.setTextColor(Color.parseColor("#B45309"))
+                    statusLabel.text = "لم يتم التقاط صوت، حاول مجدداً"
+                }
+
+                override fun onResults(results: Bundle?) {
+                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    val spoken = matches?.firstOrNull()?.trim().orEmpty()
+                    if (spoken.isNotEmpty()) {
+                        val combined = if (dictationBaseText.isEmpty()) spoken else "$dictationBaseText\n$spoken"
+                        noteInput.setText(combined)
+                        noteInput.setSelection(combined.length)
+                        statusLabel.setTextColor(Color.parseColor("#15803D"))
+                        statusLabel.text = "✓ تم الإملاء الصوتي — يمكنك التعديل أو الإضافة"
+                    }
+                    isDictating = false
+                    (dictateButton.background as? GradientDrawable)?.setColor(Color.parseColor("#0284C7"))
+                    dictateButton.text = "🗣️ إملاء صوتي"
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    val partial = matches?.firstOrNull()?.trim().orEmpty()
+                    if (partial.isNotEmpty()) {
+                        val combined = if (dictationBaseText.isEmpty()) partial else "$dictationBaseText\n$partial"
+                        noteInput.setText(combined)
+                        noteInput.setSelection(combined.length)
+                    }
+                }
+
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+
+        isDictating = true
+        (dictateButton.background as? GradientDrawable)?.setColor(Color.parseColor("#DC2626"))
+        dictateButton.text = "⏹ إيقاف الإملاء"
+        runCatching {
+            speechRecognizer?.startListening(intent)
+        }.onFailure {
+            isDictating = false
+            (dictateButton.background as? GradientDrawable)?.setColor(Color.parseColor("#0284C7"))
+            dictateButton.text = "🗣️ إملاء صوتي"
+            Toast.makeText(this, "تعذر بدء الإملاء الصوتي", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopDictation() {
+        isDictating = false
+        runCatching { speechRecognizer?.stopListening() }
+        (dictateButton.background as? GradientDrawable)?.setColor(Color.parseColor("#0284C7"))
+        dictateButton.text = "🗣️ إملاء صوتي"
     }
 
     private fun toggleRecording() {
@@ -181,6 +322,9 @@ class StickyNoteCaptureActivity : Activity() {
     }
 
     private fun startRecording() {
+        if (isDictating) {
+            stopDictation()
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -213,6 +357,7 @@ class StickyNoteCaptureActivity : Activity() {
             recordingSeconds = 0
             (micButton.background as? GradientDrawable)?.setColor(Color.parseColor("#DC2626"))
             micButton.text = "⏹ إيقاف (0:00)"
+            statusLabel.setTextColor(Color.parseColor("#15803D"))
             statusLabel.text = "جاري التسجيل الصوتي..."
             timerHandler.postDelayed(timerRunnable, 1000L)
         }.onFailure {
@@ -235,12 +380,15 @@ class StickyNoteCaptureActivity : Activity() {
     }
 
     private fun saveAndClose() {
+        if (isDictating) {
+            stopDictation()
+        }
         if (isRecording) {
             stopRecording()
         }
         val text = noteInput.text.toString().trim()
         if (text.isEmpty() && recordedAudioPath == null) {
-            Toast.makeText(this, "اكتب فكرتك أو سجّل رسالة صوتية أولاً", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "اكتب فكرتك أو استخدم الإملاء/التسجيل الصوتي أولاً", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -253,6 +401,11 @@ class StickyNoteCaptureActivity : Activity() {
 
     override fun onDestroy() {
         timerHandler.removeCallbacks(timerRunnable)
+        runCatching {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        }
+        speechRecognizer = null
         if (isRecording) {
             runCatching {
                 mediaRecorder?.stop()

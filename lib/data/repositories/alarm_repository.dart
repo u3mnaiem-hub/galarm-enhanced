@@ -1117,6 +1117,9 @@ class AlarmRepository {
       locationRadiusMeters: cfg.locationRadiusMeters,
       locationDelayMinutes: cfg.locationDelayMinutes,
       locationTimeoutMinutes: cfg.locationTimeoutMinutes,
+      locationTimeMode: cfg.locationTimeMode,
+      locationStartMinutes: cfg.locationStartMinutes,
+      locationEndMinutes: cfg.locationEndMinutes,
     );
   }
 

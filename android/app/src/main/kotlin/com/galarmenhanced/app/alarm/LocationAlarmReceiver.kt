@@ -28,6 +28,9 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         val timeoutMinutes = payload.optInt("locationTimeoutMinutes", 60).coerceAtLeast(5)
         val useDate = payload.optBoolean("useDate", true)
         val useTime = payload.optBoolean("useTime", true)
+        val locationTimeMode = payload.optString("locationTimeMode", "any")
+        val locationStartMinutes = payload.optInt("locationStartMinutes", 480)
+        val locationEndMinutes = payload.optInt("locationEndMinutes", 1080)
         val scheduledMillis = payload.optLong("triggerAtMillis", System.currentTimeMillis())
 
         when (action) {
@@ -38,6 +41,16 @@ class LocationAlarmReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 if (useDate && !useTime && !LocationAlarmHelper.isSameLocalDay(now, scheduledMillis)) {
                     // Date + Location mode: ignore arrivals on a different day
+                    return
+                }
+                if (!LocationAlarmHelper.isWithinTimeWindow(
+                        now,
+                        locationTimeMode,
+                        locationStartMinutes,
+                        locationEndMinutes
+                    )
+                ) {
+                    // Arrival is outside the configured allowed time window
                     return
                 }
 
